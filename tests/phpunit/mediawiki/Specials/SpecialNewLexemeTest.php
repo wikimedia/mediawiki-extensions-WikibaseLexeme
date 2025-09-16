@@ -637,6 +637,10 @@ class SpecialNewLexemeTest extends SpecialNewEntityTestCase {
 	 * @dataProvider provideValidEntityCreationRequests
 	 */
 	public function testEntityIsBeingCreated_WhenValidInputIsGiven( array $formData ) {
+		if ( $formData[SpecialNewLexeme::FIELD_LEMMA_LANGUAGE] === 'mis' ) {
+			$this->markTestSkippedIfExtensionNotLoaded( 'CLDR' );
+		}
+
 		$expectedStats = [
 			'wikibase.lexeme.special.NewLexeme.views' => true,
 			'wikibase.lexeme.special.NewLexeme.nojs.create' => true,
