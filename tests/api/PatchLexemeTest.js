@@ -389,5 +389,71 @@ describe( 'PATCH /entities/lexemes/{lexeme_id}', () => {
 			} );
 		} );
 
+		describe( 'read-only statement values', () => {
+			let lexemeWithStatementId;
+			let existingStatement;
+
+			before( async () => {
+				const createResponse = await newCreateLexemeRequestBuilder( {
+					lemmas: { en: `test-lemma-${ utils.uniq() }` },
+					lexical_category: itemId,
+					language: itemId,
+					statements: {
+						[ stringPropertyId ]: [ {
+							property: { id: stringPropertyId },
+							value: { type: 'value', content: 'existing statement value' }
+						} ]
+					}
+				} ).makeRequest();
+				lexemeWithStatementId = createResponse.body.id;
+				existingStatement = createResponse.body.statements[ stringPropertyId ][ 0 ];
+			} );
+
+			it( 'responds 422 for a new statement with an id', async () => {
+				const response = await newPatchLexemeRequestBuilder( lexemeWithStatementId, [ {
+					op: 'add',
+					path: `/statements/${ stringPropertyId }/-`,
+					value: {
+						id: `${ lexemeWithStatementId }$AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE`,
+						property: { id: stringPropertyId },
+						value: { type: 'novalue' }
+					}
+				} ] ).makeRequest();
+
+				assertValidError( response, 422, 'patch-result-modified-read-only-value', {
+					path: `/statements/${ stringPropertyId }/1/id`
+				} );
+			} );
+
+			it( 'responds 422 for a duplicate statement id', async () => {
+				const response = await newPatchLexemeRequestBuilder( lexemeWithStatementId, [ {
+					op: 'copy',
+					from: `/statements/${ stringPropertyId }/0`,
+					path: `/statements/${ stringPropertyId }/-`
+				} ] ).makeRequest();
+
+				assertValidError( response, 422, 'patch-result-modified-read-only-value', {
+					path: `/statements/${ stringPropertyId }/0/id`
+				} );
+			} );
+
+			it( 'responds 422 for a changed statement property', async () => {
+				const response = await newPatchLexemeRequestBuilder( lexemeWithStatementId, [ {
+					op: 'replace',
+					path: '/statements',
+					value: {
+						[ otherStringPropertyId ]: [ {
+							...existingStatement,
+							property: { id: otherStringPropertyId }
+						} ]
+					}
+				} ] ).makeRequest();
+
+				assertValidError( response, 422, 'patch-result-modified-read-only-value', {
+					path: `/statements/${ otherStringPropertyId }/0/property/id`
+				} );
+			} );
+		} );
+
 	} );
 } );

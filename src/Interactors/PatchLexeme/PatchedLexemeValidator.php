@@ -3,6 +3,8 @@
 namespace Wikibase\Lexeme\Interactors\PatchLexeme;
 
 use LogicException;
+use Wikibase\DataModel\Statement\Statement;
+use Wikibase\DataModel\Statement\StatementList;
 use Wikibase\Lexeme\Domain\Model\Form;
 use Wikibase\Lexeme\Domain\Model\Lexeme;
 use Wikibase\Lexeme\Domain\Model\Sense;
@@ -39,6 +41,7 @@ class PatchedLexemeValidator {
 			$originalLexeme,
 			$originalSerialization[ 'statements' ]
 		);
+		$this->assertNoReadOnlyStatementModifications( $patchedSerialization[ 'statements' ] ?? [], $originalLexeme );
 
 		$patchedLexeme = $originalLexeme->copy();
 		$patchedLexeme->setLemmas( $this->lexemeTermsValidator->getValidatedTerms() );
@@ -162,18 +165,18 @@ class PatchedLexemeValidator {
 	 * @throws UseCaseError
 	 */
 	private function assertValidStatements(
-		mixed $patchedStatements,
+		mixed $patchedStatementsSerialization,
 		Lexeme $originalLexeme,
 		array $originalStatementsSerialization
 	): void {
-		if ( !is_array( $patchedStatements ) ) {
-			throw UseCaseError::newPatchResultInvalidValue( $patchedStatements, '/statements' );
+		if ( !is_array( $patchedStatementsSerialization ) ) {
+			throw UseCaseError::newPatchResultInvalidValue( $patchedStatementsSerialization, '/statements' );
 		}
 
 		$validationError = $this->statementsValidator->validateModifiedStatements(
 			$originalStatementsSerialization,
 			$originalLexeme->getStatements(),
-			$patchedStatements,
+			$patchedStatementsSerialization,
 			'/statements'
 		);
 		if ( $validationError ) {
@@ -209,5 +212,51 @@ class PatchedLexemeValidator {
 				),
 			};
 		}
+	}
+
+	/**
+	 * @throws UseCaseError
+	 */
+	private function assertNoReadOnlyStatementModifications(
+		array $patchedStatementsSerialization,
+		Lexeme $originalLexeme
+	): void {
+		$originalStatements = $originalLexeme->getStatements();
+		$originalStatementIds = $this->getStatementIds( $originalStatements );
+		$patchedStatements = $this->statementsValidator->getValidatedStatements();
+		foreach ( array_count_values( $this->getStatementIds( $patchedStatements ) ) as $id => $occurrences ) {
+			if ( $occurrences > 1 || !in_array( $id, $originalStatementIds, true ) ) {
+				throw UseCaseError::newPatchResultModifiedReadOnlyValue(
+					$this->getStatementPath( $patchedStatementsSerialization, $id ) . '/id'
+				);
+			}
+
+			if ( !$patchedStatements->getFirstStatementWithGuid( $id )->getPropertyId()->equals(
+				$originalStatements->getFirstStatementWithGuid( $id )->getPropertyId()
+			) ) {
+				throw UseCaseError::newPatchResultModifiedReadOnlyValue(
+					$this->getStatementPath( $patchedStatementsSerialization, $id ) . '/property/id'
+				);
+			}
+		}
+	}
+
+	private function getStatementIds( StatementList $statements ): array {
+		return array_filter( array_map(
+			static fn ( Statement $statement ) => $statement->getGuid(),
+			iterator_to_array( $statements )
+		) );
+	}
+
+	private function getStatementPath( array $statementsSerialization, string $id ): string {
+		foreach ( $statementsSerialization as $propertyId => $statementGroup ) {
+			foreach ( $statementGroup as $groupIndex => $statement ) {
+				if ( ( $statement['id'] ?? null ) === $id ) {
+					return "/statements/$propertyId/$groupIndex";
+				}
+			}
+		}
+
+		throw new LogicException( "Statement ID '$id' not found in patch result" );
 	}
 }

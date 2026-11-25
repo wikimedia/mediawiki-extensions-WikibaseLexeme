@@ -441,6 +441,74 @@ class PatchedLexemeValidatorTest extends TestCase {
 		];
 	}
 
+	/**
+	 * @dataProvider provideModifiedStatementIds
+	 */
+	public function testGivenModifiedStatementIdOrProperty_throws(
+		array $patchedStatementsSerialization,
+		StatementList $validatedStatements,
+		string $expectedPath
+	): void {
+		$originalStatement = new Statement(
+			new PropertyNoValueSnak( new NumericPropertyId( 'P1' ) ),
+			guid: 'L1$original'
+		);
+		$statementsValidator = $this->createStub( StatementsValidator::class );
+		$statementsValidator->method( 'getValidatedStatements' )->willReturn( $validatedStatements );
+
+		try {
+			$this->newValidator( $statementsValidator )->validateAndDeserialize(
+				[
+					'lemmas' => [ 'en' => 'color' ],
+					'lexical_category' => 'Q1',
+					'language' => 'Q2',
+					'statements' => $patchedStatementsSerialization,
+				],
+				new Lexeme(
+					new LexemeId( 'L1' ),
+					new TermList( [ new Term( 'en', 'color' ) ] ),
+					new ItemId( 'Q1' ),
+					new ItemId( 'Q2' ),
+					new StatementList( $originalStatement ),
+				),
+				[ 'statements' => [ 'P1' => [ [ 'id' => 'L1$original' ] ] ] ]
+			);
+			$this->fail( 'Expected a modified read-only value error' );
+		} catch ( UseCaseError $e ) {
+			$this->assertEquals( UseCaseError::newPatchResultModifiedReadOnlyValue( $expectedPath ), $e );
+		}
+	}
+
+	public static function provideModifiedStatementIds(): Generator {
+		$p1 = new NumericPropertyId( 'P1' );
+
+		yield 'new statement with an id' => [
+			[ 'P1' => [ [ 'id' => 'L1$original' ], [ 'id' => 'L1$made-up' ] ] ],
+			new StatementList(
+				new Statement( new PropertyNoValueSnak( $p1 ), guid: 'L1$original' ),
+				new Statement( new PropertySomeValueSnak( $p1 ), guid: 'L1$made-up' ),
+			),
+			'/statements/P1/1/id',
+		];
+
+		yield 'duplicate statement id' => [
+			[ 'P1' => [ [ 'id' => 'L1$original' ], [ 'id' => 'L1$original' ] ] ],
+			new StatementList(
+				new Statement( new PropertyNoValueSnak( $p1 ), guid: 'L1$original' ),
+				new Statement( new PropertySomeValueSnak( $p1 ), guid: 'L1$original' ),
+			),
+			'/statements/P1/0/id',
+		];
+
+		yield 'statement property changed' => [
+			[ 'P2' => [ [ 'id' => 'L1$original' ] ] ],
+			new StatementList(
+				new Statement( new PropertyNoValueSnak( new NumericPropertyId( 'P2' ) ), guid: 'L1$original' ),
+			),
+			'/statements/P2/0/property/id',
+		];
+	}
+
 	private function newValidator( ?StatementsValidator $statementsValidator = null ): PatchedLexemeValidator {
 		if ( $statementsValidator === null ) {
 			$statementsValidator = $this->createStub( StatementsValidator::class );
