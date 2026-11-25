@@ -1,5 +1,3 @@
-/* eslint-env node */
-
 module.exports = function ( grunt ) {
 	var conf = grunt.file.readJSON( 'extension.json' );
 
@@ -16,17 +14,7 @@ module.exports = function ( grunt ) {
 				cache: true,
 				fix: grunt.option( 'fix' )
 			},
-			all: [
-				'**/*.{js,json}',
-				'cypress/**/*.ts',
-				'!node_modules/**',
-				'!resources/special/new-lexeme/**',
-				'!resources/special/new-lexeme-dist/**',
-				'!vendor/**',
-				'!specs/openapi-*.json',
-				'!specs/openapi.fragment.dereferenced.rebuilt.json',
-				'!src/MediaWiki/RestApi/specs/openapi.fragment.dereferenced.json'
-			]
+			all: [ '.' ]
 		},
 		stylelint: {
 			options: {

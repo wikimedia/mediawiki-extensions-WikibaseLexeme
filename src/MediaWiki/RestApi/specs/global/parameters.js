@@ -1,4 +1,3 @@
-/* eslint-env node */
 'use strict';
 
 const { LEXEME_ID_PATTERN } = require( '../helpers.js' );
