@@ -2,18 +2,24 @@
 
 namespace Wikibase\Lexeme\Interactors\PatchLexeme;
 
+use LogicException;
 use Wikibase\Lexeme\Domain\Model\Form;
 use Wikibase\Lexeme\Domain\Model\Lexeme;
 use Wikibase\Lexeme\Domain\Model\Sense;
 use Wikibase\Lexeme\Interactors\UseCaseError;
 use Wikibase\Lexeme\Validation\LexemeTermsValidator;
+use Wikibase\Repo\Domains\Statements\Application\Validation\StatementsValidator;
+use Wikibase\Repo\Domains\Statements\Application\Validation\StatementValidator;
 
 /**
  * @license GPL-2.0-or-later
  */
 class PatchedLexemeValidator {
 
-	public function __construct( private LexemeTermsValidator $lexemeTermsValidator ) {
+	public function __construct(
+		private LexemeTermsValidator $lexemeTermsValidator,
+		private StatementsValidator $statementsValidator,
+	) {
 	}
 
 	/**
@@ -21,18 +27,28 @@ class PatchedLexemeValidator {
 	 */
 	public function validateAndDeserialize(
 		array $patchedSerialization,
-		Lexeme $originalLexeme
+		Lexeme $originalLexeme,
+		array $originalSerialization
 	): Lexeme {
 
 		$this->assertNoMissingMandatoryFields( $patchedSerialization );
 		$this->assertNoIllegalModification( $patchedSerialization, $originalLexeme );
 		$this->assertValidLemmas( $patchedSerialization[ 'lemmas' ] );
+		$this->assertValidStatements(
+			$patchedSerialization[ 'statements' ] ?? [],
+			$originalLexeme,
+			$originalSerialization[ 'statements' ]
+		);
 
 		$patchedLexeme = $originalLexeme->copy();
 		$patchedLexeme->setLemmas( $this->lexemeTermsValidator->getValidatedTerms() );
+		$patchedLexeme->getStatements()->clear();
+		foreach ( $this->statementsValidator->getValidatedStatements() as $statement ) {
+			$patchedLexeme->getStatements()->addStatement( $statement );
+		}
 		return $patchedLexeme;
 			// TODO check that all fields possible in lexeme are valid
-			// such as forms, senses, statements, that have their own validators, etc
+			// such as forms and senses, that have their own validators, etc
 	}
 
 	/**
@@ -137,6 +153,59 @@ class PatchedLexemeValidator {
 				LexemeTermsValidator::CODE_INVALID_VALUE => UseCaseError::newPatchResultInvalidValue(
 					$validationError->context[ LexemeTermsValidator::CONTEXT_VALUE ],
 					$validationError->context[ LexemeTermsValidator::CONTEXT_PATH ]
+				),
+			};
+		}
+	}
+
+	/**
+	 * @throws UseCaseError
+	 */
+	private function assertValidStatements(
+		mixed $patchedStatements,
+		Lexeme $originalLexeme,
+		array $originalStatementsSerialization
+	): void {
+		if ( !is_array( $patchedStatements ) ) {
+			throw UseCaseError::newPatchResultInvalidValue( $patchedStatements, '/statements' );
+		}
+
+		$validationError = $this->statementsValidator->validateModifiedStatements(
+			$originalStatementsSerialization,
+			$originalLexeme->getStatements(),
+			$patchedStatements,
+			'/statements'
+		);
+		if ( $validationError ) {
+			$context = $validationError->getContext();
+			throw match ( $validationError->getCode() ) {
+				StatementsValidator::CODE_STATEMENTS_NOT_ASSOCIATIVE,
+				StatementsValidator::CODE_STATEMENT_GROUP_NOT_SEQUENTIAL,
+				StatementsValidator::CODE_STATEMENT_NOT_ARRAY => UseCaseError::newPatchResultInvalidValue(
+					$context[ StatementsValidator::CONTEXT_VALUE ],
+					$context[ StatementsValidator::CONTEXT_PATH ]
+				),
+				StatementsValidator::CODE_PROPERTY_ID_MISMATCH =>
+					UseCaseError::newPatchedStatementGroupPropertyIdMismatch(
+						$context[ StatementsValidator::CONTEXT_PATH ],
+						$context[ StatementsValidator::CONTEXT_PROPERTY_ID_KEY ],
+						$context[ StatementsValidator::CONTEXT_PROPERTY_ID_VALUE ]
+					),
+				StatementValidator::CODE_INVALID_FIELD,
+				StatementValidator::CODE_INVALID_FIELD_TYPE => UseCaseError::newPatchResultInvalidValue(
+					$context[ StatementValidator::CONTEXT_VALUE ],
+					$context[ StatementValidator::CONTEXT_PATH ]
+				),
+				StatementValidator::CODE_MISSING_FIELD => UseCaseError::newMissingFieldInPatchResult(
+					$context[ StatementValidator::CONTEXT_PATH ],
+					$context[ StatementValidator::CONTEXT_FIELD ]
+				),
+				StatementValidator::CODE_PROPERTY_NOT_FOUND => UseCaseError::newPatchResultReferencedResourceNotFound(
+					$context[ StatementValidator::CONTEXT_PATH ],
+					$context[ StatementValidator::CONTEXT_VALUE ]
+				),
+				default => new LogicException(
+					"Unexpected validation error code: {$validationError->getCode()}"
 				),
 			};
 		}

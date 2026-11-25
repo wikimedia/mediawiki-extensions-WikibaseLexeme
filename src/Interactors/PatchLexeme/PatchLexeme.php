@@ -64,7 +64,8 @@ class PatchLexeme {
 
 		$patchedLexeme = $this->patchedLexemeValidator->validateAndDeserialize(
 			$patchedSerialization,
-			$originalLexeme // @phan-suppress-current-line PhanTypeMismatchArgumentNullable
+			$originalLexeme, // @phan-suppress-current-line PhanTypeMismatchArgumentNullable
+			$originalSerialization
 		);
 
 		$lexemeRevision = $this->executeWithExceptionHandling(

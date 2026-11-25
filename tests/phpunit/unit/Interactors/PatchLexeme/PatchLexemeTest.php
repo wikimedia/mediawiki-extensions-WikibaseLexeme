@@ -94,7 +94,13 @@ class PatchLexemeTest extends MediaWikiUnitTestCase {
 					'language' => 'Q2',
 					'statements' => [],
 				],
-				$originalLexeme
+				$originalLexeme,
+				[
+					'lemmas' => [ 'en' => 'color' ],
+					'lexical_category' => 'Q1',
+					'language' => 'Q2',
+					'statements' => [],
+				]
 			)
 			->willReturn( $expectedPatchedLexeme );
 

@@ -480,7 +480,10 @@ return call_user_func( static function () {
 					)
 				),
 				new PatchedLexemeValidator(
-					$services->get( 'WikibaseLexeme.LexemeTermsValidator' )
+					$services->get( 'WikibaseLexeme.LexemeTermsValidator' ),
+					new StatementsValidator(
+						new StatementValidator( WbCrud::getStatementDeserializer( $services ) )
+					),
 				),
 			);
 		},

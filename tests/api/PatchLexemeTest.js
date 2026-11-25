@@ -11,18 +11,24 @@ const testValidatesPatch = require( '../../../Wikibase/repo/domains/crud/tests/m
 const {
 	getItemId,
 	getLatestEditMetadata,
-	createRedirectForLexeme
+	createRedirectForLexeme,
+	getStringPropertyId,
+	getOtherStringPropertyId
 } = require( './helpers/entityHelper' );
 const { assertValidError } = require( './helpers/responseValidator' );
 
 describe( 'PATCH /entities/lexemes/{lexeme_id}', () => {
 	let itemId;
+	let stringPropertyId;
+	let otherStringPropertyId;
 	let lexemeId;
 	let originalEtag;
 	let originalLastModified;
 
 	before( async () => {
 		itemId = await getItemId();
+		stringPropertyId = await getStringPropertyId();
+		otherStringPropertyId = await getOtherStringPropertyId();
 		const createLexemeResponse = await newCreateLexemeRequestBuilder( {
 			lemmas: { en: `test-lemma-${ utils.uniq() }` },
 			lexical_category: itemId,
@@ -72,6 +78,44 @@ describe( 'PATCH /entities/lexemes/{lexeme_id}', () => {
 
 		const getResponse = await newGetLexemeRequestBuilder( lexemeId ).makeRequest();
 		assert.deepStrictEqual( getResponse.body.lemmas, expectedLemmas );
+	} );
+
+	it( 'adds, modifies and removes statements', async () => {
+		const addResponse = await newPatchLexemeRequestBuilder( lexemeId, [ {
+			op: 'add',
+			path: '/statements',
+			value: {
+				[ stringPropertyId ]: [ {
+					property: { id: stringPropertyId },
+					value: { type: 'value', content: 'added statement value' }
+				} ]
+			}
+		} ] ).makeRequest();
+
+		expect( addResponse ).to.have.status( 200 );
+		const [ addedStatement ] = addResponse.body.statements[ stringPropertyId ];
+		assert.strictEqual( addedStatement.id.split( '$' )[ 0 ], lexemeId );
+		assert.strictEqual( addedStatement.value.content, 'added statement value' );
+
+		const modifyResponse = await newPatchLexemeRequestBuilder( lexemeId, [ {
+			op: 'replace',
+			path: `/statements/${ stringPropertyId }/0/value/content`,
+			value: 'modified statement value'
+		} ] ).makeRequest();
+
+		expect( modifyResponse ).to.have.status( 200 );
+		const [ modifiedStatement ] = modifyResponse.body.statements[ stringPropertyId ];
+		assert.strictEqual( modifiedStatement.id, addedStatement.id );
+		assert.strictEqual( modifiedStatement.value.content, 'modified statement value' );
+
+		const removeResponse = await newPatchLexemeRequestBuilder( lexemeId, [
+			{ op: 'remove', path: `/statements/${ stringPropertyId }` }
+		] ).makeRequest();
+
+		expect( removeResponse ).to.have.status( 200 );
+		assert.deepStrictEqual( removeResponse.body.statements, {} );
+		const getResponse = await newGetLexemeRequestBuilder( lexemeId ).makeRequest();
+		assert.deepStrictEqual( getResponse.body.statements, {} );
 	} );
 
 	it( 'patches a lexeme with edit metadata provided', async () => {
@@ -274,5 +318,76 @@ describe( 'PATCH /entities/lexemes/{lexeme_id}', () => {
 			assertValidError( response, 422, 'patch-result-value-too-long', { path: path, limit: 1000 } );
 			assert.strictEqual( response.body.message, 'Patched value is too long' );
 		} );
+
+		[
+			{
+				name: 'statements not an object',
+				statements: () => [ 'potato' ],
+				expectedCode: 'patch-result-invalid-value',
+				expectedContext: () => ( { path: '/statements', value: [ 'potato' ] } )
+			},
+			{
+				name: 'statement group not a list',
+				statements: () => ( { [ stringPropertyId ]: { property: { id: stringPropertyId } } } ),
+				expectedCode: 'patch-result-invalid-value',
+				expectedContext: () => ( {
+					path: `/statements/${ stringPropertyId }`,
+					value: { property: { id: stringPropertyId } }
+				} )
+			},
+			{
+				name: 'statement not an object',
+				statements: () => ( { [ stringPropertyId ]: [ 'potato' ] } ),
+				expectedCode: 'patch-result-invalid-value',
+				expectedContext: () => ( { path: `/statements/${ stringPropertyId }/0`, value: 'potato' } )
+			},
+			{
+				name: 'statement rank invalid',
+				statements: () => ( {
+					[ stringPropertyId ]: [ {
+						property: { id: stringPropertyId },
+						value: { type: 'novalue' },
+						rank: 'potato'
+					} ]
+				} ),
+				expectedCode: 'patch-result-invalid-value',
+				expectedContext: () => ( { path: `/statements/${ stringPropertyId }/0/rank`, value: 'potato' } )
+			},
+			{
+				name: 'statement field missing',
+				statements: () => ( { [ stringPropertyId ]: [ { property: { id: stringPropertyId } } ] } ),
+				expectedCode: 'patch-result-missing-field',
+				expectedContext: () => ( { path: `/statements/${ stringPropertyId }/0`, field: 'value' } )
+			},
+			{
+				name: 'statement property does not exist',
+				statements: () => ( {
+					P999999999: [ { property: { id: 'P999999999' }, value: { type: 'novalue' } } ]
+				} ),
+				expectedCode: 'patch-result-referenced-resource-not-found',
+				expectedContext: () => ( { path: '/statements/P999999999/0/property/id', value: 'P999999999' } )
+			},
+			{
+				name: 'statement property id does not match the group key',
+				statements: () => ( {
+					[ stringPropertyId ]: [ { property: { id: otherStringPropertyId }, value: { type: 'novalue' } } ]
+				} ),
+				expectedCode: 'patched-statement-group-property-id-mismatch',
+				expectedContext: () => ( {
+					path: `/statements/${ stringPropertyId }/0/property/id`,
+					statement_group_property_id: stringPropertyId,
+					statement_property_id: otherStringPropertyId
+				} )
+			}
+		].forEach( ( { name, statements, expectedCode, expectedContext } ) => {
+			it( `responds 422 - ${ name }`, async () => {
+				const response = await newPatchLexemeRequestBuilder( lexemeId, [
+					{ op: 'add', path: '/statements', value: statements() }
+				] ).makeRequest();
+
+				assertValidError( response, 422, expectedCode, expectedContext() );
+			} );
+		} );
+
 	} );
 } );
