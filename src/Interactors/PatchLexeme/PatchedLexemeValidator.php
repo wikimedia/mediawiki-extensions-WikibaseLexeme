@@ -5,6 +5,7 @@ namespace Wikibase\Lexeme\Interactors\PatchLexeme;
 use LogicException;
 use Wikibase\DataModel\Statement\Statement;
 use Wikibase\DataModel\Statement\StatementList;
+use Wikibase\DataModel\Term\TermList;
 use Wikibase\Lexeme\Domain\Model\Form;
 use Wikibase\Lexeme\Domain\Model\Lexeme;
 use Wikibase\Lexeme\Domain\Model\Sense;
@@ -35,18 +36,23 @@ class PatchedLexemeValidator {
 
 		$this->assertNoMissingMandatoryFields( $patchedSerialization );
 		$this->assertNoIllegalModification( $patchedSerialization, $originalLexeme );
-		$this->assertValidLemmas( $patchedSerialization[ 'lemmas' ] );
-		$this->assertValidStatements(
-			$patchedSerialization[ 'statements' ] ?? [],
-			$originalLexeme,
-			$originalSerialization[ 'statements' ]
-		);
-		$this->assertNoReadOnlyStatementModifications( $patchedSerialization[ 'statements' ] ?? [], $originalLexeme );
 
 		$patchedLexeme = $originalLexeme->copy();
-		$patchedLexeme->setLemmas( $this->lexemeTermsValidator->getValidatedTerms() );
+		$patchedLexeme->setLemmas( $this->validateTerms( $patchedSerialization[ 'lemmas' ], '/lemmas' ) );
+
+		$patchedStatements = $this->validateStatements(
+			$patchedSerialization[ 'statements' ] ?? [],
+			$originalLexeme->getStatements(),
+			$originalSerialization[ 'statements' ],
+			'/statements'
+		);
+		$this->assertNoReadOnlyStatementModifications(
+			$patchedSerialization[ 'statements' ] ?? [],
+			$patchedStatements,
+			$originalLexeme
+		);
 		$patchedLexeme->getStatements()->clear();
-		foreach ( $this->statementsValidator->getValidatedStatements() as $statement ) {
+		foreach ( $patchedStatements as $statement ) {
 			$patchedLexeme->getStatements()->addStatement( $statement );
 		}
 		return $patchedLexeme;
@@ -141,8 +147,8 @@ class PatchedLexemeValidator {
 	/**
 	 * @throws UseCaseError
 	 */
-	private function assertValidLemmas( mixed $patchedLemmas ): void {
-		$validationError = $this->lexemeTermsValidator->validate( $patchedLemmas, '/lemmas' );
+	private function validateTerms( mixed $patchedTerms, string $path ): TermList {
+		$validationError = $this->lexemeTermsValidator->validate( $patchedTerms, $path );
 		if ( $validationError ) {
 			throw match ( $validationError->code ) {
 				LexemeTermsValidator::CODE_INVALID_KEY => UseCaseError::newPatchResultInvalidKey(
@@ -159,25 +165,28 @@ class PatchedLexemeValidator {
 				),
 			};
 		}
+
+		return $this->lexemeTermsValidator->getValidatedTerms();
 	}
 
 	/**
 	 * @throws UseCaseError
 	 */
-	private function assertValidStatements(
+	private function validateStatements(
 		mixed $patchedStatementsSerialization,
-		Lexeme $originalLexeme,
-		array $originalStatementsSerialization
-	): void {
+		StatementList $originalStatements,
+		array $originalStatementsSerialization,
+		string $path
+	): StatementList {
 		if ( !is_array( $patchedStatementsSerialization ) ) {
-			throw UseCaseError::newPatchResultInvalidValue( $patchedStatementsSerialization, '/statements' );
+			throw UseCaseError::newPatchResultInvalidValue( $patchedStatementsSerialization, $path );
 		}
 
 		$validationError = $this->statementsValidator->validateModifiedStatements(
 			$originalStatementsSerialization,
-			$originalLexeme->getStatements(),
+			$originalStatements,
 			$patchedStatementsSerialization,
-			'/statements'
+			$path
 		);
 		if ( $validationError ) {
 			$context = $validationError->getContext();
@@ -212,6 +221,8 @@ class PatchedLexemeValidator {
 				),
 			};
 		}
+
+		return $this->statementsValidator->getValidatedStatements();
 	}
 
 	/**
@@ -219,11 +230,11 @@ class PatchedLexemeValidator {
 	 */
 	private function assertNoReadOnlyStatementModifications(
 		array $patchedStatementsSerialization,
+		StatementList $patchedStatements,
 		Lexeme $originalLexeme
 	): void {
 		$originalStatements = $originalLexeme->getStatements();
 		$originalStatementIds = $this->getStatementIds( $originalStatements );
-		$patchedStatements = $this->statementsValidator->getValidatedStatements();
 		foreach ( array_count_values( $this->getStatementIds( $patchedStatements ) ) as $id => $occurrences ) {
 			if ( $occurrences > 1 || !in_array( $id, $originalStatementIds, true ) ) {
 				throw UseCaseError::newPatchResultModifiedReadOnlyValue(
