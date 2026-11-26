@@ -118,6 +118,51 @@ describe( 'PATCH /entities/lexemes/{lexeme_id}', () => {
 		assert.deepStrictEqual( getResponse.body.statements, {} );
 	} );
 
+	it( 'modifies glosses and statements of an existing sense', async () => {
+		const createResponse = await newCreateLexemeRequestBuilder( {
+			lemmas: { en: `test-lemma-${ utils.uniq() }` },
+			lexical_category: itemId,
+			language: itemId,
+			senses: [
+				{
+					glosses: { en: 'original gloss' },
+					statements: {
+						[ stringPropertyId ]: [ {
+							property: { id: stringPropertyId },
+							value: { type: 'value', content: 'original sense statement value' }
+						} ]
+					}
+				},
+				{ glosses: { en: 'untouched gloss' } }
+			]
+		} ).makeRequest();
+		const lexemeWithSensesId = createResponse.body.id;
+		const [ originalSense, untouchedSense ] = createResponse.body.senses;
+		const originalStatementId = originalSense.statements[ stringPropertyId ][ 0 ].id;
+
+		const response = await newPatchLexemeRequestBuilder( lexemeWithSensesId, [
+			{ op: 'replace', path: '/senses/0/glosses/en', value: 'modified gloss' },
+			{ op: 'add', path: '/senses/0/glosses/en-gb', value: 'added gloss' },
+			{
+				op: 'replace',
+				path: `/senses/0/statements/${ stringPropertyId }/0/value/content`,
+				value: 'modified sense statement value'
+			}
+		] ).makeRequest();
+
+		expect( response ).to.have.status( 200 );
+		const getResponse = await newGetLexemeRequestBuilder( lexemeWithSensesId ).makeRequest();
+		for ( const { body } of [ response, getResponse ] ) {
+			const [ patchedSense, otherSense ] = body.senses;
+			assert.strictEqual( patchedSense.id, originalSense.id );
+			assert.deepStrictEqual( patchedSense.glosses, { en: 'modified gloss', 'en-gb': 'added gloss' } );
+			const [ patchedStatement ] = patchedSense.statements[ stringPropertyId ];
+			assert.strictEqual( patchedStatement.id, originalStatementId );
+			assert.strictEqual( patchedStatement.value.content, 'modified sense statement value' );
+			assert.deepStrictEqual( otherSense, untouchedSense );
+		}
+	} );
+
 	it( 'patches a lexeme with edit metadata provided', async () => {
 		const user = await action.robby();
 		const tag = await action.makeTag( 'e2e test tag', 'Created during e2e test', true );
@@ -386,6 +431,49 @@ describe( 'PATCH /entities/lexemes/{lexeme_id}', () => {
 				] ).makeRequest();
 
 				assertValidError( response, 422, expectedCode, expectedContext() );
+			} );
+		} );
+
+		[
+			{
+				name: 'sense glosses missing',
+				patch: [ { op: 'remove', path: '/senses/0/glosses' } ],
+				expectedCode: 'patch-result-missing-field',
+				expectedContext: { path: '/senses/0', field: 'glosses' }
+			},
+			{
+				name: 'empty sense gloss',
+				patch: [ { op: 'replace', path: '/senses/0/glosses/en', value: '' } ],
+				expectedCode: 'patch-result-invalid-value',
+				expectedContext: { path: '/senses/0/glosses/en', value: '' }
+			},
+			{
+				name: 'invalid sense gloss language',
+				patch: [ { op: 'add', path: '/senses/0/glosses/not-a-valid-language-code', value: 'gloss' } ],
+				expectedCode: 'patch-result-invalid-key',
+				expectedContext: { path: '/senses/0/glosses', key: 'not-a-valid-language-code' }
+			},
+			{
+				name: 'sense gloss too long',
+				patch: [ { op: 'replace', path: '/senses/0/glosses/en', value: 'x'.repeat( 1001 ) } ],
+				expectedCode: 'patch-result-value-too-long',
+				expectedContext: { path: '/senses/0/glosses/en', limit: 1000 }
+			},
+			{
+				name: 'sense statement property does not exist',
+				patch: [ {
+					op: 'add',
+					path: '/senses/0/statements/P999999999',
+					value: [ { property: { id: 'P999999999' }, value: { type: 'novalue' } } ]
+				} ],
+				expectedCode: 'patch-result-referenced-resource-not-found',
+				expectedContext: { path: '/senses/0/statements/P999999999/0/property/id', value: 'P999999999' }
+			}
+		].forEach( ( { name, patch, expectedCode, expectedContext } ) => {
+			it( `responds 422 - ${ name }`, async () => {
+				const response = await newPatchLexemeRequestBuilder( lexemeId, patch ).makeRequest();
+
+				assertValidError( response, 422, expectedCode, expectedContext );
 			} );
 		} );
 

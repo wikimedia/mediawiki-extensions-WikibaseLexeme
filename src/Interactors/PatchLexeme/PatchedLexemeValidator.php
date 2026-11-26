@@ -6,6 +6,7 @@ use LogicException;
 use Wikibase\DataModel\Statement\Statement;
 use Wikibase\DataModel\Statement\StatementList;
 use Wikibase\DataModel\Term\TermList;
+use Wikibase\Lexeme\Domain\DummyObjects\BlankSense;
 use Wikibase\Lexeme\Domain\Model\Form;
 use Wikibase\Lexeme\Domain\Model\Lexeme;
 use Wikibase\Lexeme\Domain\Model\Sense;
@@ -55,9 +56,16 @@ class PatchedLexemeValidator {
 		foreach ( $patchedStatements as $statement ) {
 			$patchedLexeme->getStatements()->addStatement( $statement );
 		}
+
+		$this->applyPatchedSenses(
+			$patchedSerialization[ 'senses' ] ?? [],
+			$originalSerialization[ 'senses' ] ?? [],
+			$patchedLexeme
+		);
+
 		return $patchedLexeme;
 			// TODO check that all fields possible in lexeme are valid
-			// such as forms and senses, that have their own validators, etc
+			// such as forms, that have their own validators, etc
 	}
 
 	/**
@@ -223,6 +231,67 @@ class PatchedLexemeValidator {
 		}
 
 		return $this->statementsValidator->getValidatedStatements();
+	}
+
+	/**
+	 * Senses without the ID of an existing sense are validated but not added yet.
+	 *
+	 * @throws UseCaseError
+	 */
+	private function applyPatchedSenses(
+		array $patchedSensesSerialization,
+		array $originalSensesSerialization,
+		Lexeme $patchedLexeme
+	): void {
+		$existingSenses = $patchedLexeme->getSenses()->toArray();
+		$existingSenses = array_combine(
+			array_map( static fn ( Sense $sense ) => $sense->getId()->getSerialization(), $existingSenses ),
+			$existingSenses
+		);
+		$originalSenseStatementsSerialization = array_column( $originalSensesSerialization, 'statements', 'id' );
+
+		foreach ( $patchedSensesSerialization as $index => $patchedSense ) {
+			$id = $patchedSense[ 'id' ] ?? null;
+			$existingSense = is_string( $id ) ? $existingSenses[ $id ] ?? null : null;
+			$this->validateAndApplyPatchedSense(
+				$patchedSense,
+				"/senses/$index",
+				$existingSense ?? new BlankSense(),
+				$existingSense ? $originalSenseStatementsSerialization[ $id ] ?? [] : []
+			);
+		}
+	}
+
+	/**
+	 * @throws UseCaseError
+	 */
+	private function validateAndApplyPatchedSense(
+		mixed $patchedSense,
+		string $path,
+		Sense $sense,
+		array $originalStatementsSerialization
+	): void {
+		if ( !is_array( $patchedSense ) ) {
+			throw UseCaseError::newPatchResultInvalidValue( $patchedSense, $path );
+		}
+		if ( !array_key_exists( 'glosses', $patchedSense ) ) {
+			throw UseCaseError::newMissingFieldInPatchResult( $path, 'glosses' );
+		}
+
+		$glosses = $this->validateTerms( $patchedSense[ 'glosses' ], "$path/glosses" );
+		$statements = $this->validateStatements(
+			$patchedSense[ 'statements' ] ?? [],
+			$sense->getStatements(),
+			$originalStatementsSerialization,
+			"$path/statements"
+		);
+
+		$sense->getGlosses()->clear();
+		$sense->getGlosses()->addAll( $glosses );
+		$sense->getStatements()->clear();
+		foreach ( $statements as $statement ) {
+			$sense->getStatements()->addStatement( $statement );
+		}
 	}
 
 	/**

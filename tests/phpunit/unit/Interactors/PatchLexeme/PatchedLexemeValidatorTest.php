@@ -19,6 +19,7 @@ use Wikibase\Lexeme\Domain\Model\Lexeme;
 use Wikibase\Lexeme\Domain\Model\LexemeId;
 use Wikibase\Lexeme\Domain\Model\Sense;
 use Wikibase\Lexeme\Domain\Model\SenseId;
+use Wikibase\Lexeme\Domain\Model\SenseSet;
 use Wikibase\Lexeme\Infrastructure\ContentLanguagesLexemeTermLanguageCodeValidator;
 use Wikibase\Lexeme\Interactors\PatchLexeme\PatchedLexemeValidator;
 use Wikibase\Lexeme\Interactors\UseCaseError;
@@ -507,6 +508,222 @@ class PatchedLexemeValidatorTest extends TestCase {
 			),
 			'/statements/P2/0/property/id',
 		];
+	}
+
+	public function testGivenPatchedSenses_appliesGlossAndStatementChangesToExistingSenses(): void {
+		$keptStatement = new Statement( new PropertyNoValueSnak( new NumericPropertyId( 'P1' ) ), guid: 'L1-S1$kept' );
+		$addedStatement = new Statement( new PropertySomeValueSnak( new NumericPropertyId( 'P2' ) ) );
+		$untouchedSense = new Sense( new SenseId( 'L1-S2' ), new TermList( [ new Term( 'en', 'shade' ) ] ) );
+		$originalLexeme = new Lexeme(
+			new LexemeId( 'L1' ),
+			new TermList( [ new Term( 'en', 'color' ) ] ),
+			new ItemId( 'Q1' ),
+			new ItemId( 'Q2' ),
+			senses: new SenseSet( [
+				new Sense(
+					new SenseId( 'L1-S1' ),
+					new TermList( [ new Term( 'en', 'hue' ) ] ),
+					new StatementList( $keptStatement )
+				),
+				$untouchedSense,
+			] ),
+			nextSenseId: 3,
+		);
+		$originalSenseStatements = [ 'P1' => [ [ 'id' => 'L1-S1$kept' ] ] ];
+		$patchedSenseStatements = [
+			'P1' => [ [ 'id' => 'L1-S1$kept' ] ],
+			'P2' => [ [ 'property' => [ 'id' => 'P2' ] ] ],
+		];
+
+		$statementsValidator = $this->createMock( StatementsValidator::class );
+		$statementsValidator->expects( $this->exactly( 2 ) )
+			->method( 'validateModifiedStatements' )
+			->willReturnCallback( function ( ...$args ) use ( $originalSenseStatements, $patchedSenseStatements ) {
+				if ( $args[3] === '/senses/0/statements' ) {
+					$this->assertSame( $originalSenseStatements, $args[0] );
+					$this->assertEquals( new StatementList( new Statement(
+						new PropertyNoValueSnak( new NumericPropertyId( 'P1' ) ),
+						guid: 'L1-S1$kept'
+					) ), $args[1] );
+					$this->assertSame( $patchedSenseStatements, $args[2] );
+				}
+				return null;
+			} );
+		$statementsValidator->method( 'getValidatedStatements' )->willReturnOnConsecutiveCalls(
+			new StatementList(),
+			new StatementList( $keptStatement, $addedStatement )
+		);
+
+		$patchedLexeme = $this->newValidator( $statementsValidator )->validateAndDeserialize(
+			[
+				'lemmas' => [ 'en' => 'color' ],
+				'lexical_category' => 'Q1',
+				'language' => 'Q2',
+				'senses' => [
+					[
+						'id' => 'L1-S1',
+						'glosses' => [ 'en' => 'tint', 'en-gb' => 'tint' ],
+						'statements' => $patchedSenseStatements,
+					],
+				],
+			],
+			$originalLexeme,
+			[
+				'statements' => [],
+				'senses' => [
+					[ 'id' => 'L1-S1', 'glosses' => [ 'en' => 'hue' ], 'statements' => $originalSenseStatements ],
+					[ 'id' => 'L1-S2', 'glosses' => [ 'en' => 'shade' ], 'statements' => [] ],
+				],
+			]
+		);
+
+		$this->assertEquals(
+			[
+				new Sense(
+					new SenseId( 'L1-S1' ),
+					new TermList( [ new Term( 'en', 'tint' ), new Term( 'en-gb', 'tint' ) ] ),
+					new StatementList( $keptStatement, $addedStatement )
+				),
+				$untouchedSense,
+			],
+			$patchedLexeme->getSenses()->toArray()
+		);
+		$this->assertEquals(
+			new TermList( [ new Term( 'en', 'hue' ) ] ),
+			$originalLexeme->getSense( new SenseId( 'L1-S1' ) )->getGlosses()
+		);
+	}
+
+	public function testGivenPatchedSenses_keepsValidatedLemmasAndLexemeStatements(): void {
+		$lexemeStatement = new Statement( new PropertyNoValueSnak( new NumericPropertyId( 'P1' ) ), guid: 'L1$s' );
+		$statementsValidator = $this->createStub( StatementsValidator::class );
+		$statementsValidator->method( 'getValidatedStatements' )->willReturnOnConsecutiveCalls(
+			new StatementList( $lexemeStatement ),
+			new StatementList()
+		);
+
+		$patchedLexeme = $this->newValidator( $statementsValidator )->validateAndDeserialize(
+			[
+				'lemmas' => [ 'en' => 'colour' ],
+				'lexical_category' => 'Q1',
+				'language' => 'Q2',
+				'statements' => [ 'P1' => [ [ 'id' => 'L1$s' ] ] ],
+				'senses' => [ [ 'id' => 'L1-S1', 'glosses' => [ 'en' => 'hue' ] ] ],
+			],
+			new Lexeme(
+				new LexemeId( 'L1' ),
+				new TermList( [ new Term( 'en', 'color' ) ] ),
+				new ItemId( 'Q1' ),
+				new ItemId( 'Q2' ),
+				new StatementList( $lexemeStatement ),
+				senses: new SenseSet( [
+					new Sense( new SenseId( 'L1-S1' ), new TermList( [ new Term( 'en', 'tint' ) ] ) ),
+				] ),
+				nextSenseId: 2,
+			),
+			[ 'statements' => [ 'P1' => [ [ 'id' => 'L1$s' ] ] ], 'senses' => [] ]
+		);
+
+		$this->assertEquals( new TermList( [ new Term( 'en', 'colour' ) ] ), $patchedLexeme->getLemmas() );
+		$this->assertEquals( new StatementList( $lexemeStatement ), $patchedLexeme->getStatements() );
+	}
+
+	public function testGivenSenseWithoutKnownId_validatesButDoesNotAddIt(): void {
+		$originalLexeme = self::newOriginalLexeme();
+
+		$patchedLexeme = $this->newValidator()->validateAndDeserialize(
+			[ ...self::newSerialization(), 'senses' => [ [ 'glosses' => [ 'en' => 'hue' ] ] ] ],
+			$originalLexeme,
+			self::newSerialization()
+		);
+
+		$this->assertTrue( $patchedLexeme->getSenses()->isEmpty() );
+		$this->assertSame( 5, $patchedLexeme->getNextSenseId() );
+	}
+
+	/**
+	 * @dataProvider provideInvalidSenses
+	 */
+	public function testGivenInvalidSenses_throws( mixed $patchedSenses, UseCaseError $expectedError ): void {
+		try {
+			$this->newValidator()->validateAndDeserialize(
+				[ ...self::newSerialization(), 'senses' => $patchedSenses ],
+				self::newOriginalLexeme(),
+				self::newSerialization()
+			);
+			$this->fail( 'Expected a UseCaseError' );
+		} catch ( UseCaseError $e ) {
+			$this->assertEquals( $expectedError, $e );
+		}
+	}
+
+	public static function provideInvalidSenses(): Generator {
+		yield 'senses not an array' => [
+			'potato',
+			UseCaseError::newPatchResultInvalidValue( 'potato', '/senses' ),
+		];
+		yield 'sense not an array' => [
+			[ 'potato' ],
+			UseCaseError::newPatchResultInvalidValue( 'potato', '/senses/0' ),
+		];
+		yield 'missing glosses' => [
+			[ [ 'statements' => [] ] ],
+			UseCaseError::newMissingFieldInPatchResult( '/senses/0', 'glosses' ),
+		];
+		yield 'glosses not an object' => [
+			[ [ 'glosses' => [ 'hue' ] ] ],
+			UseCaseError::newPatchResultInvalidValue( [ 'hue' ], '/senses/0/glosses' ),
+		];
+		yield 'invalid gloss language' => [
+			[ [ 'glosses' => [ 'en' => 'hue' ] ], [ 'glosses' => [ 'xyz' => 'hue' ] ] ],
+			UseCaseError::newPatchResultInvalidKey( '/senses/1/glosses', 'xyz' ),
+		];
+		yield 'empty gloss' => [
+			[ [ 'glosses' => [ 'en' => '' ] ] ],
+			UseCaseError::newPatchResultInvalidValue( '', '/senses/0/glosses/en' ),
+		];
+		yield 'gloss too long' => [
+			[ [ 'glosses' => [ 'en' => str_repeat( 'x', 1001 ) ] ] ],
+			UseCaseError::newPatchResultValueTooLong( '/senses/0/glosses/en', 1000 ),
+		];
+		yield 'sense statements not an array' => [
+			[ [ 'glosses' => [ 'en' => 'hue' ], 'statements' => 'potato' ] ],
+			UseCaseError::newPatchResultInvalidValue( 'potato', '/senses/0/statements' ),
+		];
+	}
+
+	public function testGivenSenseStatementsValidationError_throwsWithSensePath(): void {
+		$statementsValidator = $this->createStub( StatementsValidator::class );
+		$statementsValidator->method( 'getValidatedStatements' )->willReturn( new StatementList() );
+		$statementsValidator->method( 'validateModifiedStatements' )->willReturnCallback(
+			static fn ( $originalSerialization, $originalStatements, $serialization, $path ) =>
+				$path === '/senses/0/statements' ?
+					new ValidationError( StatementValidator::CODE_PROPERTY_NOT_FOUND, [
+						StatementValidator::CONTEXT_PATH => "$path/P999/0/property/id",
+						StatementValidator::CONTEXT_VALUE => 'P999',
+					] ) :
+					null
+		);
+
+		try {
+			$this->newValidator( $statementsValidator )->validateAndDeserialize(
+				[
+					...self::newSerialization(),
+					'senses' => [ [ 'glosses' => [ 'en' => 'hue' ], 'statements' => [ 'P999' => [ [] ] ] ] ],
+				],
+				self::newOriginalLexeme(),
+				self::newSerialization()
+			);
+			$this->fail( 'Expected a UseCaseError' );
+		} catch ( UseCaseError $e ) {
+			$this->assertEquals(
+				UseCaseError::newPatchResultReferencedResourceNotFound(
+					'/senses/0/statements/P999/0/property/id',
+					'P999'
+				),
+				$e
+			);
+		}
 	}
 
 	private function newValidator( ?StatementsValidator $statementsValidator = null ): PatchedLexemeValidator {
