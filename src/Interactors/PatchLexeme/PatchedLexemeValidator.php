@@ -50,7 +50,8 @@ class PatchedLexemeValidator {
 		$this->assertNoReadOnlyStatementModifications(
 			$patchedSerialization[ 'statements' ] ?? [],
 			$patchedStatements,
-			$originalLexeme
+			$originalLexeme->getStatements(),
+			'/statements'
 		);
 		$patchedLexeme->getStatements()->clear();
 		foreach ( $patchedStatements as $statement ) {
@@ -285,6 +286,12 @@ class PatchedLexemeValidator {
 			$originalStatementsSerialization,
 			"$path/statements"
 		);
+		$this->assertNoReadOnlyStatementModifications(
+			$patchedSense[ 'statements' ] ?? [],
+			$statements,
+			$sense->getStatements(),
+			"$path/statements"
+		);
 
 		$sense->getGlosses()->clear();
 		$sense->getGlosses()->addAll( $glosses );
@@ -300,14 +307,14 @@ class PatchedLexemeValidator {
 	private function assertNoReadOnlyStatementModifications(
 		array $patchedStatementsSerialization,
 		StatementList $patchedStatements,
-		Lexeme $originalLexeme
+		StatementList $originalStatements,
+		string $path
 	): void {
-		$originalStatements = $originalLexeme->getStatements();
 		$originalStatementIds = $this->getStatementIds( $originalStatements );
 		foreach ( array_count_values( $this->getStatementIds( $patchedStatements ) ) as $id => $occurrences ) {
 			if ( $occurrences > 1 || !in_array( $id, $originalStatementIds, true ) ) {
 				throw UseCaseError::newPatchResultModifiedReadOnlyValue(
-					$this->getStatementPath( $patchedStatementsSerialization, $id ) . '/id'
+					$this->getStatementPath( $patchedStatementsSerialization, $id, $path ) . '/id'
 				);
 			}
 
@@ -315,7 +322,7 @@ class PatchedLexemeValidator {
 				$originalStatements->getFirstStatementWithGuid( $id )->getPropertyId()
 			) ) {
 				throw UseCaseError::newPatchResultModifiedReadOnlyValue(
-					$this->getStatementPath( $patchedStatementsSerialization, $id ) . '/property/id'
+					$this->getStatementPath( $patchedStatementsSerialization, $id, $path ) . '/property/id'
 				);
 			}
 		}
@@ -328,11 +335,11 @@ class PatchedLexemeValidator {
 		) );
 	}
 
-	private function getStatementPath( array $statementsSerialization, string $id ): string {
+	private function getStatementPath( array $statementsSerialization, string $id, string $path ): string {
 		foreach ( $statementsSerialization as $propertyId => $statementGroup ) {
 			foreach ( $statementGroup as $groupIndex => $statement ) {
 				if ( ( $statement['id'] ?? null ) === $id ) {
-					return "/statements/$propertyId/$groupIndex";
+					return "$path/$propertyId/$groupIndex";
 				}
 			}
 		}

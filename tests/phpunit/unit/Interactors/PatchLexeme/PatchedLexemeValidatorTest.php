@@ -726,6 +726,110 @@ class PatchedLexemeValidatorTest extends TestCase {
 		}
 	}
 
+	/**
+	 * @dataProvider provideModifiedSenseStatementIds
+	 */
+	public function testGivenModifiedSenseStatementIdOrProperty_throws(
+		array $patchedSenses,
+		StatementList $validatedSenseStatements,
+		string $expectedPath
+	): void {
+		$p1 = new NumericPropertyId( 'P1' );
+		$statementsValidator = $this->createStub( StatementsValidator::class );
+		$statementsValidator->method( 'getValidatedStatements' )->willReturnOnConsecutiveCalls(
+			new StatementList( new Statement( new PropertyNoValueSnak( $p1 ), guid: 'L1$lexeme-statement' ) ),
+			$validatedSenseStatements
+		);
+
+		try {
+			$this->newValidator( $statementsValidator )->validateAndDeserialize(
+				[
+					...self::newSerialization(),
+					'statements' => [ 'P1' => [ [ 'id' => 'L1$lexeme-statement' ] ] ],
+					'senses' => $patchedSenses,
+				],
+				new Lexeme(
+					new LexemeId( 'L1' ),
+					new TermList( [ new Term( 'en', 'color' ) ] ),
+					new ItemId( 'Q1' ),
+					new ItemId( 'Q2' ),
+					new StatementList( new Statement( new PropertyNoValueSnak( $p1 ), guid: 'L1$lexeme-statement' ) ),
+					senses: new SenseSet( [
+						new Sense(
+							new SenseId( 'L1-S1' ),
+							new TermList( [ new Term( 'en', 'hue' ) ] ),
+							new StatementList( new Statement( new PropertyNoValueSnak( $p1 ), guid: 'L1-S1$original' ) )
+						),
+					] ),
+					nextSenseId: 2,
+				),
+				[
+					'statements' => [ 'P1' => [ [ 'id' => 'L1$lexeme-statement' ] ] ],
+					'senses' => [ [ 'id' => 'L1-S1', 'statements' => [ 'P1' => [ [ 'id' => 'L1-S1$original' ] ] ] ] ],
+				]
+			);
+			$this->fail( 'Expected a modified read-only value error' );
+		} catch ( UseCaseError $e ) {
+			$this->assertEquals( UseCaseError::newPatchResultModifiedReadOnlyValue( $expectedPath ), $e );
+		}
+	}
+
+	public static function provideModifiedSenseStatementIds(): Generator {
+		$p1 = new NumericPropertyId( 'P1' );
+		$original = new Statement( new PropertyNoValueSnak( $p1 ), guid: 'L1-S1$original' );
+
+		yield 'new sense statement with an id' => [
+			[ [
+				'id' => 'L1-S1',
+				'glosses' => [ 'en' => 'hue' ],
+				'statements' => [ 'P1' => [ [ 'id' => 'L1-S1$original' ], [ 'id' => 'L1-S1$made-up' ] ] ],
+			] ],
+			new StatementList( $original, new Statement( new PropertySomeValueSnak( $p1 ), guid: 'L1-S1$made-up' ) ),
+			'/senses/0/statements/P1/1/id',
+		];
+
+		yield 'lexeme statement id moved into a sense' => [
+			[ [
+				'id' => 'L1-S1',
+				'glosses' => [ 'en' => 'hue' ],
+				'statements' => [ 'P1' => [ [ 'id' => 'L1-S1$original' ], [ 'id' => 'L1$lexeme-statement' ] ] ],
+			] ],
+			new StatementList(
+				$original,
+				new Statement( new PropertyNoValueSnak( $p1 ), guid: 'L1$lexeme-statement' )
+			),
+			'/senses/0/statements/P1/1/id',
+		];
+
+		yield 'duplicate sense statement id' => [
+			[ [
+				'id' => 'L1-S1',
+				'glosses' => [ 'en' => 'hue' ],
+				'statements' => [ 'P1' => [ [ 'id' => 'L1-S1$original' ], [ 'id' => 'L1-S1$original' ] ] ],
+			] ],
+			new StatementList( $original, $original ),
+			'/senses/0/statements/P1/0/id',
+		];
+
+		yield 'sense statement property changed' => [
+			[ [
+				'id' => 'L1-S1',
+				'glosses' => [ 'en' => 'hue' ],
+				'statements' => [ 'P2' => [ [ 'id' => 'L1-S1$original' ] ] ],
+			] ],
+			new StatementList(
+				new Statement( new PropertyNoValueSnak( new NumericPropertyId( 'P2' ) ), guid: 'L1-S1$original' )
+			),
+			'/senses/0/statements/P2/0/property/id',
+		];
+
+		yield 'existing sense statement id on a new sense' => [
+			[ [ 'glosses' => [ 'en' => 'tint' ], 'statements' => [ 'P1' => [ [ 'id' => 'L1-S1$original' ] ] ] ] ],
+			new StatementList( $original ),
+			'/senses/0/statements/P1/0/id',
+		];
+	}
+
 	private function newValidator( ?StatementsValidator $statementsValidator = null ): PatchedLexemeValidator {
 		if ( $statementsValidator === null ) {
 			$statementsValidator = $this->createStub( StatementsValidator::class );

@@ -543,5 +543,75 @@ describe( 'PATCH /entities/lexemes/{lexeme_id}', () => {
 			} );
 		} );
 
+		describe( 'read-only sense statement values', () => {
+			let lexemeWithSensesId;
+
+			before( async () => {
+				const senseWithStatement = ( content ) => ( {
+					glosses: { en: `gloss-${ utils.uniq() }` },
+					statements: {
+						[ stringPropertyId ]: [ {
+							property: { id: stringPropertyId },
+							value: { type: 'value', content }
+						} ]
+					}
+				} );
+				const createResponse = await newCreateLexemeRequestBuilder( {
+					lemmas: { en: `test-lemma-${ utils.uniq() }` },
+					lexical_category: itemId,
+					language: itemId,
+					senses: [ senseWithStatement( 'first sense value' ), senseWithStatement( 'second sense value' ) ]
+				} ).makeRequest();
+				lexemeWithSensesId = createResponse.body.id;
+			} );
+
+			it( 'responds 422 for a statement id copied from another sense', async () => {
+				const response = await newPatchLexemeRequestBuilder( lexemeWithSensesId, [ {
+					op: 'copy',
+					from: `/senses/1/statements/${ stringPropertyId }/0`,
+					path: `/senses/0/statements/${ stringPropertyId }/-`
+				} ] ).makeRequest();
+
+				assertValidError( response, 422, 'patch-result-modified-read-only-value', {
+					path: `/senses/0/statements/${ stringPropertyId }/1/id`
+				} );
+			} );
+
+			it( 'responds 422 for a new sense statement with an id', async () => {
+				const response = await newPatchLexemeRequestBuilder( lexemeWithSensesId, [ {
+					op: 'add',
+					path: `/senses/0/statements/${ stringPropertyId }/-`,
+					value: {
+						id: `${ lexemeWithSensesId }-S1$AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE`,
+						property: { id: stringPropertyId },
+						value: { type: 'novalue' }
+					}
+				} ] ).makeRequest();
+
+				assertValidError( response, 422, 'patch-result-modified-read-only-value', {
+					path: `/senses/0/statements/${ stringPropertyId }/1/id`
+				} );
+			} );
+
+			it( 'responds 422 for a changed sense statement property', async () => {
+				const response = await newPatchLexemeRequestBuilder( lexemeWithSensesId, [
+					{
+						op: 'move',
+						from: `/senses/0/statements/${ stringPropertyId }`,
+						path: `/senses/0/statements/${ otherStringPropertyId }`
+					},
+					{
+						op: 'replace',
+						path: `/senses/0/statements/${ otherStringPropertyId }/0/property/id`,
+						value: otherStringPropertyId
+					}
+				] ).makeRequest();
+
+				assertValidError( response, 422, 'patch-result-modified-read-only-value', {
+					path: `/senses/0/statements/${ otherStringPropertyId }/0/property/id`
+				} );
+			} );
+		} );
+
 	} );
 } );
