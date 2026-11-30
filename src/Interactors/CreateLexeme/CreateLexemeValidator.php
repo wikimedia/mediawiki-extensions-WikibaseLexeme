@@ -3,6 +3,7 @@
 namespace Wikibase\Lexeme\Interactors\CreateLexeme;
 
 use LogicException;
+use Wikibase\DataModel\Entity\ItemId;
 use Wikibase\DataModel\Statement\StatementList;
 use Wikibase\Lexeme\Domain\DummyObjects\BlankForm;
 use Wikibase\Lexeme\Domain\DummyObjects\BlankSense;
@@ -12,10 +13,10 @@ use Wikibase\Lexeme\Domain\Model\WriteModel\LexemeToCreate;
 use Wikibase\Lexeme\Interactors\UseCaseError;
 use Wikibase\Lexeme\UseCaseRequestValidation\EditMetadataRequestValidator;
 use Wikibase\Lexeme\UseCaseRequestValidation\FormValidator;
-use Wikibase\Lexeme\UseCaseRequestValidation\ItemIdValidator;
 use Wikibase\Lexeme\UseCaseRequestValidation\LexemeTermsRequestValidator;
 use Wikibase\Lexeme\UseCaseRequestValidation\SenseValidator;
 use Wikibase\Lexeme\UseCaseRequestValidation\StatementsValidationErrorConverter;
+use Wikibase\Lexeme\Validation\ItemIdValidator;
 use Wikibase\Repo\Domains\Statements\Application\Validation\StatementsValidator;
 
 /**
@@ -51,14 +52,11 @@ class CreateLexemeValidator {
 		if ( !array_key_exists( 'lexical_category', $serialization ) ) {
 			throw UseCaseError::newMissingField( '/lexeme', 'lexical_category' );
 		}
-		$lexicalCategory = $this->itemIdValidator->validateItemId(
-			$serialization['lexical_category'],
-			'/lexeme/lexical_category'
-		);
+		$lexicalCategory = $this->validateItemId( $serialization['lexical_category'], '/lexeme/lexical_category' );
 		if ( !array_key_exists( 'language', $serialization ) ) {
 			throw UseCaseError::newMissingField( '/lexeme', 'language' );
 		}
-		$language = $this->itemIdValidator->validateItemId( $serialization['language'], '/lexeme/language' );
+		$language = $this->validateItemId( $serialization['language'], '/lexeme/language' );
 		$statements = $this->validateAndDeserializeStatements( $serialization['statements'] ?? [] );
 		$forms = $this->validateAndDeserializeForms( $serialization['forms'] ?? [] );
 		$senses = $this->validateAndDeserializeSenses( $serialization['senses'] ?? [] );
@@ -153,4 +151,19 @@ class CreateLexemeValidator {
 
 		return $deserializedSenses;
 	}
+
+	private function validateItemId( mixed $itemId, string $path ): ItemId {
+		$validationError = $this->itemIdValidator->validate( $itemId, $path );
+		if ( $validationError ) {
+			throw match ( $validationError->code ) {
+				ItemIdValidator::CODE_INVALID_VALUE
+					=> UseCaseError::newInvalidValue( $path ),
+				ItemIdValidator::CODE_REFERENCED_RESOURCE_NOT_FOUND
+					=> UseCaseError::newReferencedResourceNotFound( $path ),
+			};
+		}
+
+		return $this->itemIdValidator->getValidatedId();
+	}
+
 }

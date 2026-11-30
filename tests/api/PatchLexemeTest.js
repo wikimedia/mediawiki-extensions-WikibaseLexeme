@@ -80,6 +80,26 @@ describe( 'PATCH /entities/lexemes/{lexeme_id}', () => {
 		assert.deepStrictEqual( getResponse.body.lemmas, expectedLemmas );
 	} );
 
+	it( 'patches the lexical category', async () => {
+		const newLexicalCategoryId = await getItemId();
+		const response = await newPatchLexemeRequestBuilder( lexemeId, [
+			{ op: 'replace', path: '/lexical_category', value: newLexicalCategoryId }
+		] ).makeRequest();
+
+		expect( response ).to.have.status( 200 );
+		assert.strictEqual( response.body.lexical_category, newLexicalCategoryId );
+	} );
+
+	it( 'patches the language', async () => {
+		const newLanguageId = await getItemId();
+		const response = await newPatchLexemeRequestBuilder( lexemeId, [
+			{ op: 'replace', path: '/language', value: newLanguageId }
+		] ).makeRequest();
+
+		expect( response ).to.have.status( 200 );
+		assert.strictEqual( response.body.language, newLanguageId );
+	} );
+
 	it( 'adds, modifies and removes statements', async () => {
 		const addResponse = await newPatchLexemeRequestBuilder( lexemeId, [ {
 			op: 'add',
@@ -269,14 +289,16 @@ describe( 'PATCH /entities/lexemes/{lexeme_id}', () => {
 	} );
 
 	describe( '422 error response', () => {
-		it( 'returns patch-result-missing-field when the patch removes language', async () => {
-			const response = await newPatchLexemeRequestBuilder( lexemeId, [
-				{ op: 'remove', path: '/language' }
-			] ).makeRequest();
+		[ 'lexical_category', 'language' ].forEach( ( field ) => {
+			it( `returns 422 if ${ field } is removed`, async () => {
+				const response = await newPatchLexemeRequestBuilder( lexemeId, [
+					{ op: 'remove', path: `/${ field }` }
+				] ).makeRequest();
 
-			assertValidError( response, 422, 'patch-result-missing-field', {
-				path: '',
-				field: 'language'
+				assertValidError( response, 422, 'patch-result-missing-field', {
+					path: '',
+					field: field
+				} );
 			} );
 		} );
 
@@ -325,6 +347,36 @@ describe( 'PATCH /entities/lexemes/{lexeme_id}', () => {
 			{
 				name: 'empty lemma',
 				path: '/lemmas/en',
+				invalidValue: ''
+			},
+			{
+				name: 'invalid language',
+				path: '/language',
+				invalidValue: 'P31'
+			},
+			{
+				name: 'invalid language type',
+				path: '/language',
+				invalidValue: { object: 'not allowed' }
+			},
+			{
+				name: 'empty language',
+				path: '/language',
+				invalidValue: ''
+			},
+			{
+				name: 'invalid lexical_category',
+				path: '/lexical_category',
+				invalidValue: 'P31'
+			},
+			{
+				name: 'invalid lexical_category type',
+				path: '/lexical_category',
+				invalidValue: { object: 'not allowed' }
+			},
+			{
+				name: 'empty lexical_category',
+				path: '/lexical_category',
 				invalidValue: ''
 			},
 			{

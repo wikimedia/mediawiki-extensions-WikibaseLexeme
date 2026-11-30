@@ -23,6 +23,8 @@ use Wikibase\Lexeme\Domain\Model\SenseSet;
 use Wikibase\Lexeme\Infrastructure\ContentLanguagesLexemeTermLanguageCodeValidator;
 use Wikibase\Lexeme\Interactors\PatchLexeme\PatchedLexemeValidator;
 use Wikibase\Lexeme\Interactors\UseCaseError;
+use Wikibase\Lexeme\Validation\ItemExistenceChecker;
+use Wikibase\Lexeme\Validation\ItemIdValidator;
 use Wikibase\Lexeme\Validation\LexemeTermsValidator;
 use Wikibase\Lib\StaticContentLanguages;
 use Wikibase\Repo\Domains\Statements\Application\Validation\StatementsValidator;
@@ -46,6 +48,8 @@ class PatchedLexemeValidatorTest extends TestCase {
 			'en' => 'colour',
 			'en-gb' => 'colour',
 		];
+		$patchedSerialization[ 'lexical_category' ] = 'Q11';
+		$patchedSerialization[ 'language' ] = 'Q21';
 
 		$expectedPatchedLexeme = new Lexeme(
 			new LexemeId( 'L1' ),
@@ -53,8 +57,8 @@ class PatchedLexemeValidatorTest extends TestCase {
 				new Term( 'en', 'colour' ),
 				new Term( 'en-gb', 'colour' ),
 			] ),
-			new ItemId( 'Q1' ),
-			new ItemId( 'Q2' ),
+			new ItemId( 'Q11' ),
+			new ItemId( 'Q21' ),
 			nextFormId: 7,
 			nextSenseId: 5,
 		);
@@ -295,6 +299,38 @@ class PatchedLexemeValidatorTest extends TestCase {
 		];
 	}
 
+	/**
+	 * @dataProvider provideInvalidItemId
+	 */
+	public function testGivenInvalidItemId_throwsUseCaseError(
+		string $field,
+		mixed $value
+	): void {
+		$originalSerialization = self::newSerialization();
+		$patchedSerialization = array_merge( $originalSerialization, [ $field => $value ] );
+		try {
+			$this->newValidator()->validateAndDeserialize(
+				$patchedSerialization,
+				self::newOriginalLexeme(),
+				$originalSerialization
+			);
+			$this->fail( 'Expected UseCaseError to be thrown' );
+		} catch ( UseCaseError $e ) {
+			$this->assertEquals( UseCaseError::newPatchResultInvalidValue( $value, "/$field" ), $e );
+		}
+	}
+
+	public static function provideInvalidItemId(): iterable {
+		foreach ( [ 'lexical_category', 'language' ] as $field ) {
+			yield "$field: int" => [ $field, 42 ];
+			yield "$field: array" => [ $field, [ 'Q1' ] ];
+			yield "$field: empty string" => [ $field, '' ];
+			yield "$field: not an id" => [ $field, 'potato' ];
+			yield "$field: property id" => [ $field, 'P123' ];
+			yield "$field: lexeme id" => [ $field, 'L1' ];
+		}
+	}
+
 	public function testGivenValidStatements_returnsLexemeWithPatchedStatements(): void {
 		$keptStatement = new Statement( new PropertyNoValueSnak( new NumericPropertyId( 'P1' ) ), guid: 'L1$kept' );
 		$removedStatement = new Statement(
@@ -331,7 +367,7 @@ class PatchedLexemeValidatorTest extends TestCase {
 		$statementsValidator->method( 'getValidatedStatements' )
 			->willReturn( new StatementList( $keptStatement, $addedStatement ) );
 
-		$patchedLexeme = $this->newValidator( $statementsValidator )->validateAndDeserialize(
+		$patchedLexeme = $this->newValidator( statementsValidator: $statementsValidator )->validateAndDeserialize(
 			[
 				'lemmas' => [ 'en' => 'color' ],
 				'lexical_category' => 'Q1',
@@ -375,7 +411,7 @@ class PatchedLexemeValidatorTest extends TestCase {
 		$statementsValidator->method( 'validateModifiedStatements' )->willReturn( $validationError );
 
 		try {
-			$this->newValidator( $statementsValidator )->validateAndDeserialize(
+			$this->newValidator( statementsValidator: $statementsValidator )->validateAndDeserialize(
 				[
 					'lemmas' => [ 'en' => 'color' ],
 					'lexical_category' => 'Q1',
@@ -458,7 +494,7 @@ class PatchedLexemeValidatorTest extends TestCase {
 		$statementsValidator->method( 'getValidatedStatements' )->willReturn( $validatedStatements );
 
 		try {
-			$this->newValidator( $statementsValidator )->validateAndDeserialize(
+			$this->newValidator( statementsValidator: $statementsValidator )->validateAndDeserialize(
 				[
 					'lemmas' => [ 'en' => 'color' ],
 					'lexical_category' => 'Q1',
@@ -554,7 +590,7 @@ class PatchedLexemeValidatorTest extends TestCase {
 			new StatementList( $keptStatement, $addedStatement )
 		);
 
-		$patchedLexeme = $this->newValidator( $statementsValidator )->validateAndDeserialize(
+		$patchedLexeme = $this->newValidator( statementsValidator: $statementsValidator )->validateAndDeserialize(
 			[
 				'lemmas' => [ 'en' => 'color' ],
 				'lexical_category' => 'Q1',
@@ -602,7 +638,7 @@ class PatchedLexemeValidatorTest extends TestCase {
 			new StatementList()
 		);
 
-		$patchedLexeme = $this->newValidator( $statementsValidator )->validateAndDeserialize(
+		$patchedLexeme = $this->newValidator( statementsValidator: $statementsValidator )->validateAndDeserialize(
 			[
 				'lemmas' => [ 'en' => 'colour' ],
 				'lexical_category' => 'Q1',
@@ -616,10 +652,10 @@ class PatchedLexemeValidatorTest extends TestCase {
 				new ItemId( 'Q1' ),
 				new ItemId( 'Q2' ),
 				new StatementList( $lexemeStatement ),
+				nextSenseId: 2,
 				senses: new SenseSet( [
 					new Sense( new SenseId( 'L1-S1' ), new TermList( [ new Term( 'en', 'tint' ) ] ) ),
 				] ),
-				nextSenseId: 2,
 			),
 			[ 'statements' => [ 'P1' => [ [ 'id' => 'L1$s' ] ] ], 'senses' => [] ]
 		);
@@ -706,7 +742,7 @@ class PatchedLexemeValidatorTest extends TestCase {
 		);
 
 		try {
-			$this->newValidator( $statementsValidator )->validateAndDeserialize(
+			$this->newValidator( statementsValidator: $statementsValidator )->validateAndDeserialize(
 				[
 					...self::newSerialization(),
 					'senses' => [ [ 'glosses' => [ 'en' => 'hue' ], 'statements' => [ 'P999' => [ [] ] ] ] ],
@@ -742,7 +778,7 @@ class PatchedLexemeValidatorTest extends TestCase {
 		);
 
 		try {
-			$this->newValidator( $statementsValidator )->validateAndDeserialize(
+			$this->newValidator( statementsValidator: $statementsValidator )->validateAndDeserialize(
 				[
 					...self::newSerialization(),
 					'statements' => [ 'P1' => [ [ 'id' => 'L1$lexeme-statement' ] ] ],
@@ -830,7 +866,15 @@ class PatchedLexemeValidatorTest extends TestCase {
 		];
 	}
 
-	private function newValidator( ?StatementsValidator $statementsValidator = null ): PatchedLexemeValidator {
+	private function newValidator(
+		?ItemIdValidator $itemIdValidator = null,
+		?StatementsValidator $statementsValidator = null
+	): PatchedLexemeValidator {
+		if ( $itemIdValidator === null ) {
+			$itemExistenceChecker = $this->createStub( ItemExistenceChecker::class );
+			$itemExistenceChecker->method( 'exists' )->willReturn( true );
+			$itemIdValidator = new ItemIdValidator( $itemExistenceChecker );
+		}
 		if ( $statementsValidator === null ) {
 			$statementsValidator = $this->createStub( StatementsValidator::class );
 			$statementsValidator->method( 'getValidatedStatements' )->willReturn( new StatementList() );
@@ -841,6 +885,7 @@ class PatchedLexemeValidatorTest extends TestCase {
 					new StaticContentLanguages( self::VALID_LANGUAGE_CODES )
 				), LexemeTermValueValidator::MAX_LENGTH
 			),
+			$itemIdValidator,
 			$statementsValidator
 		);
 	}

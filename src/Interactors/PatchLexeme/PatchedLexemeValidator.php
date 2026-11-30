@@ -3,6 +3,7 @@
 namespace Wikibase\Lexeme\Interactors\PatchLexeme;
 
 use LogicException;
+use Wikibase\DataModel\Entity\ItemId;
 use Wikibase\DataModel\Statement\Statement;
 use Wikibase\DataModel\Statement\StatementList;
 use Wikibase\DataModel\Term\TermList;
@@ -11,6 +12,7 @@ use Wikibase\Lexeme\Domain\Model\Form;
 use Wikibase\Lexeme\Domain\Model\Lexeme;
 use Wikibase\Lexeme\Domain\Model\Sense;
 use Wikibase\Lexeme\Interactors\UseCaseError;
+use Wikibase\Lexeme\Validation\ItemIdValidator;
 use Wikibase\Lexeme\Validation\LexemeTermsValidator;
 use Wikibase\Repo\Domains\Statements\Application\Validation\StatementsValidator;
 use Wikibase\Repo\Domains\Statements\Application\Validation\StatementValidator;
@@ -22,6 +24,7 @@ class PatchedLexemeValidator {
 
 	public function __construct(
 		private LexemeTermsValidator $lexemeTermsValidator,
+		private ItemIdValidator $itemIdValidator,
 		private StatementsValidator $statementsValidator,
 	) {
 	}
@@ -40,6 +43,13 @@ class PatchedLexemeValidator {
 
 		$patchedLexeme = $originalLexeme->copy();
 		$patchedLexeme->setLemmas( $this->validateTerms( $patchedSerialization[ 'lemmas' ], '/lemmas' ) );
+
+		$patchedLexeme->setLanguage(
+			$this->validateItemId( $patchedSerialization[ 'language' ], '/language' )
+		);
+		$patchedLexeme->setLexicalCategory(
+			$this->validateItemId( $patchedSerialization[ 'lexical_category' ], '/lexical_category' )
+		);
 
 		$patchedStatements = $this->validateStatements(
 			$patchedSerialization[ 'statements' ] ?? [],
@@ -176,6 +186,21 @@ class PatchedLexemeValidator {
 		}
 
 		return $this->lexemeTermsValidator->getValidatedTerms();
+	}
+
+	private function validateItemId( mixed $itemId, string $path ): ItemId {
+		$error = $this->itemIdValidator->validate( $itemId, $path );
+
+		if ( $error ) {
+			throw match ( $error->code ) {
+				ItemIdValidator::CODE_INVALID_VALUE
+				=> UseCaseError::newPatchResultInvalidValue( $itemId, $path ),
+				ItemIdValidator::CODE_REFERENCED_RESOURCE_NOT_FOUND
+				=> UseCaseError::newPatchResultReferencedResourceNotFound( $itemId, $path )
+			};
+		}
+
+		return $this->itemIdValidator->getValidatedId();
 	}
 
 	/**

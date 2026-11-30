@@ -2,9 +2,11 @@
 
 namespace Wikibase\Lexeme\UseCaseRequestValidation;
 
+use Wikibase\DataModel\Entity\ItemId;
 use Wikibase\DataModel\Statement\StatementList;
 use Wikibase\Lexeme\Domain\DummyObjects\BlankForm;
 use Wikibase\Lexeme\Interactors\UseCaseError;
+use Wikibase\Lexeme\Validation\ItemIdValidator;
 use Wikibase\Repo\Domains\Statements\Application\Validation\StatementsValidator;
 
 /**
@@ -74,7 +76,7 @@ class FormValidator {
 		}
 
 		return array_map(
-			fn ( mixed $itemId, int $index ) => $this->itemIdValidator->validateItemId(
+			fn ( mixed $itemId, int $index ) => $this->validateItemId(
 				$itemId,
 				"$basePath/grammatical_features/$index"
 			),
@@ -82,4 +84,20 @@ class FormValidator {
 			array_keys( $grammaticalFeatures )
 		);
 	}
+
+	private function validateItemId( mixed $itemId, string $path ): ItemId {
+		$error = $this->itemIdValidator->validate( $itemId, $path );
+
+		if ( $error ) {
+			throw match ( $error->code ) {
+				ItemIdValidator::CODE_INVALID_VALUE
+					=> UseCaseError::newInvalidValue( $path ),
+				ItemIdValidator::CODE_REFERENCED_RESOURCE_NOT_FOUND
+					=> UseCaseError::newReferencedResourceNotFound( $path )
+			};
+		}
+
+		return $this->itemIdValidator->getValidatedId();
+	}
+
 }
