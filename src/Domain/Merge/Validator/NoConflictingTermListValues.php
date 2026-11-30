@@ -17,7 +17,7 @@ class NoConflictingTermListValues {
 	 */
 	public function validate( TermList $source, TermList $target ) {
 		foreach ( $source as $term ) {
-			/** @var $term Term */
+			/** @var Term $term */
 			if (
 				$target->hasTermForLanguage( $term->getLanguageCode() )
 				&&

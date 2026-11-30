@@ -44,7 +44,7 @@ class FormMergeability {
 		$targetRepresentations = $target->getRepresentations();
 
 		foreach ( $sourceRepresentations as $representation ) {
-			/** @var $representation Term */
+			/** @var Term $representation */
 			if ( $targetRepresentations->hasTerm( $representation ) ) {
 				return true;
 			}

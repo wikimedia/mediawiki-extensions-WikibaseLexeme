@@ -275,7 +275,7 @@ return [
 		Def::LINK_FORMATTER_CALLBACK => static function ( Language $language ) {
 			$requestContext = RequestContext::getMain();
 			$linkFormatter = WikibaseRepo::getEntityLinkFormatterFactory()->getDefaultLinkFormatter( $language );
-			/** @var $linkFormatter DefaultEntityLinkFormatter */
+			/** @var DefaultEntityLinkFormatter $linkFormatter */
 			'@phan-var DefaultEntityLinkFormatter $linkFormatter';
 
 			return new LexemeLinkFormatter(
@@ -415,7 +415,7 @@ return [
 		Def::LINK_FORMATTER_CALLBACK => static function ( Language $language ) {
 			$requestContext = RequestContext::getMain();
 			$linkFormatter = WikibaseRepo::getEntityLinkFormatterFactory()->getDefaultLinkFormatter( $language );
-			/** @var $linkFormatter DefaultEntityLinkFormatter */
+			/** @var DefaultEntityLinkFormatter $linkFormatter */
 			'@phan-var DefaultEntityLinkFormatter $linkFormatter';
 
 			return new FormLinkFormatter(
