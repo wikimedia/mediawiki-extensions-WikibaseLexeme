@@ -51,6 +51,7 @@ class PatchLexemeRouteHandler extends SimpleHandler {
 				WikibaseLexemeServices::getUnexpectedErrorHandlerMiddleware(),
 				new CaptchaMiddleware(),
 				new UserAgentCheckMiddleware(),
+				WikibaseLexemeServices::getMaxLagMiddleware(),
 				new AuthenticationMiddleware( MediaWikiServices::getInstance()->getUserIdentityUtils() ),
 				WikibaseLexemeServices::getPreconditionMiddlewareFactory()->newPreconditionMiddleware(
 					fn ( RequestInterface $request ): string => $request->getPathParam( self::LEXEME_ID_PATH_PARAM )

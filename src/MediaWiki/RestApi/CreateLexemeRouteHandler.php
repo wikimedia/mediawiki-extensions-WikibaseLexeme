@@ -47,6 +47,7 @@ class CreateLexemeRouteHandler extends SimpleHandler {
 					WikibaseLexemeServices::getUnexpectedErrorHandlerMiddleware(),
 					new CaptchaMiddleware(),
 					new UserAgentCheckMiddleware(),
+					WikibaseLexemeServices::getMaxLagMiddleware(),
 					new AuthenticationMiddleware( MediaWikiServices::getInstance()->getUserIdentityUtils() ),
 					new TempUserCreationResponseHeaderMiddleware(
 						new HookRunner( MediaWikiServices::getInstance()->getHookContainer() )
