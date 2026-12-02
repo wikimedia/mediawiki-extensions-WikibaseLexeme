@@ -826,5 +826,80 @@ describe( 'PATCH /entities/lexemes/{lexeme_id}', () => {
 				} );
 			} );
 		} );
+
+		describe( 'read-only form statement values', () => {
+			let lexemeWithFormsId;
+
+			before( async () => {
+				const formWithStatement = ( content ) => ( {
+					representations: { en: `form-${ utils.uniq() }` },
+					statements: {
+						[ stringPropertyId ]: [ {
+							property: { id: stringPropertyId },
+							value: { type: 'value', content }
+						} ]
+					}
+				} );
+				const createResponse = await newCreateLexemeRequestBuilder( {
+					lemmas: { en: `test-lemma-${ utils.uniq() }` },
+					lexical_category: itemId,
+					language: itemId,
+					forms: [
+						formWithStatement( 'first form value' ),
+						formWithStatement( 'second form value' )
+					]
+				} ).makeRequest();
+
+				expect( createResponse ).to.have.status( 201 );
+				lexemeWithFormsId = createResponse.body.id;
+			} );
+
+			it( 'responds 422 for a statement id copied from another form', async () => {
+				const response = await newPatchLexemeRequestBuilder( lexemeWithFormsId, [ {
+					op: 'copy',
+					from: `/forms/1/statements/${ stringPropertyId }/0`,
+					path: `/forms/0/statements/${ stringPropertyId }/-`
+				} ] ).makeRequest();
+
+				assertValidError( response, 422, 'patch-result-modified-read-only-value', {
+					path: `/forms/0/statements/${ stringPropertyId }/1/id`
+				} );
+			} );
+
+			it( 'responds 422 for a new form statement with an id', async () => {
+				const response = await newPatchLexemeRequestBuilder( lexemeWithFormsId, [ {
+					op: 'add',
+					path: `/forms/0/statements/${ stringPropertyId }/-`,
+					value: {
+						id: `${ lexemeWithFormsId }-F1$AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE`,
+						property: { id: stringPropertyId },
+						value: { type: 'novalue' }
+					}
+				} ] ).makeRequest();
+
+				assertValidError( response, 422, 'patch-result-modified-read-only-value', {
+					path: `/forms/0/statements/${ stringPropertyId }/1/id`
+				} );
+			} );
+
+			it( 'responds 422 for a changed form statement property', async () => {
+				const response = await newPatchLexemeRequestBuilder( lexemeWithFormsId, [
+					{
+						op: 'move',
+						from: `/forms/0/statements/${ stringPropertyId }`,
+						path: `/forms/0/statements/${ otherStringPropertyId }`
+					},
+					{
+						op: 'replace',
+						path: `/forms/0/statements/${ otherStringPropertyId }/0/property/id`,
+						value: otherStringPropertyId
+					}
+				] ).makeRequest();
+
+				assertValidError( response, 422, 'patch-result-modified-read-only-value', {
+					path: `/forms/0/statements/${ otherStringPropertyId }/0/property/id`
+				} );
+			} );
+		} );
 	} );
 } );

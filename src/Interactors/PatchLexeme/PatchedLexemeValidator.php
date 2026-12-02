@@ -382,6 +382,13 @@ class PatchedLexemeValidator {
 			"$path/statements"
 		);
 
+		$this->assertNoReadOnlyStatementModifications(
+			$patchedForm[ 'statements' ] ?? [],
+			$statements,
+			$originalForm->getStatements(),
+			"$path/statements"
+		);
+
 		return new Form( $originalForm->getId(), $representations, $grammaticalFeatures, $statements );
 	}
 

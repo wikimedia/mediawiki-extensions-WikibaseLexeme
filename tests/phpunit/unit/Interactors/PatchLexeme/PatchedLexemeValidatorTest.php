@@ -1255,6 +1255,113 @@ class PatchedLexemeValidatorTest extends TestCase {
 		}
 	}
 
+	/**
+	 * @dataProvider provideModifiedFormStatementIds
+	 */
+	public function testGivenModifiedFormStatementIdOrProperty_throws(
+		array $patchedForms,
+		StatementList $validatedFormStatements,
+		string $expectedPath
+	): void {
+		$p1 = new NumericPropertyId( 'P1' );
+		$statementsValidator = $this->createStub( StatementsValidator::class );
+		$statementsValidator->method( 'getValidatedStatements' )->willReturnOnConsecutiveCalls(
+			new StatementList( new Statement( new PropertyNoValueSnak( $p1 ), guid: 'L1$lexeme-statement' ) ),
+			$validatedFormStatements
+		);
+		$originalLexeme = self::newOriginalLexeme();
+		$originalLexeme->getStatements()->addStatement(
+			new Statement( new PropertyNoValueSnak( $p1 ), guid: 'L1$lexeme-statement' )
+		);
+		$originalLexeme->addOrUpdateForm( new Form(
+			new FormId( 'L1-F1' ),
+			new TermList( [ new Term( 'en', 'color' ) ] ),
+			[],
+			new StatementList(
+				new Statement( new PropertyNoValueSnak( $p1 ), guid: 'L1-F1$original' )
+			)
+		) );
+
+		try {
+			$this->newValidator( statementsValidator: $statementsValidator )->validateAndDeserialize(
+				[
+					...self::newSerialization(),
+					'statements' => [ 'P1' => [ [ 'id' => 'L1$lexeme-statement' ] ] ],
+					'forms' => $patchedForms,
+				],
+				$originalLexeme,
+				[
+					'statements' => [ 'P1' => [ [ 'id' => 'L1$lexeme-statement' ] ] ],
+					'forms' => [ [ 'id' => 'L1-F1', 'statements' => [ 'P1' => [ [ 'id' => 'L1-F1$original' ] ] ] ] ],
+				]
+			);
+			$this->fail( 'Expected a modified read-only value error' );
+		} catch ( UseCaseError $e ) {
+			$this->assertEquals( UseCaseError::newPatchResultModifiedReadOnlyValue( $expectedPath ), $e );
+		}
+	}
+
+	public static function provideModifiedFormStatementIds(): Generator {
+		$p1 = new NumericPropertyId( 'P1' );
+		$original = new Statement( new PropertyNoValueSnak( $p1 ), guid: 'L1-F1$original' );
+
+		yield 'new form statement with an id' => [
+			[ [
+				'id' => 'L1-F1',
+				'representations' => [ 'en' => 'color' ],
+				'statements' => [ 'P1' => [ [ 'id' => 'L1-F1$original' ], [ 'id' => 'L1-F1$made-up' ] ] ],
+			] ],
+			new StatementList( $original, new Statement( new PropertySomeValueSnak( $p1 ), guid: 'L1-F1$made-up' ) ),
+			'/forms/0/statements/P1/1/id',
+		];
+
+		yield 'lexeme statement id moved into a form' => [
+			[ [
+				'id' => 'L1-F1',
+				'representations' => [ 'en' => 'color' ],
+				'statements' => [ 'P1' => [ [ 'id' => 'L1-F1$original' ], [ 'id' => 'L1$lexeme-statement' ] ] ],
+			] ],
+			new StatementList(
+				$original,
+				new Statement( new PropertyNoValueSnak( $p1 ), guid: 'L1$lexeme-statement' )
+			),
+			'/forms/0/statements/P1/1/id',
+		];
+
+		yield 'duplicate form statement id' => [
+			[ [
+				'id' => 'L1-F1',
+				'representations' => [ 'en' => 'color' ],
+				'statements' => [ 'P1' => [ [ 'id' => 'L1-F1$original' ], [ 'id' => 'L1-F1$original' ] ] ],
+			] ],
+			new StatementList( $original, $original ),
+			'/forms/0/statements/P1/0/id',
+		];
+
+		yield 'form statement property changed' => [
+			[ [
+				'id' => 'L1-F1',
+				'representations' => [ 'en' => 'color' ],
+				'statements' => [ 'P2' => [ [ 'id' => 'L1-F1$original' ] ] ],
+			] ],
+			new StatementList(
+				new Statement( new PropertyNoValueSnak( new NumericPropertyId( 'P2' ) ), guid: 'L1-F1$original' )
+			),
+			'/forms/0/statements/P2/0/property/id',
+		];
+
+		yield 'existing form statement id on a new form' => [
+			[ [
+				'representations' => [ 'en' => 'colors' ],
+				'statements' => [
+					'P1' => [ [ 'id' => 'L1-F1$original' ] ],
+				],
+			] ],
+			new StatementList( $original ),
+			'/forms/0/statements/P1/0/id',
+		];
+	}
+
 	private function newValidator(
 		?ItemIdValidator $itemIdValidator = null,
 		?StatementsValidator $statementsValidator = null
