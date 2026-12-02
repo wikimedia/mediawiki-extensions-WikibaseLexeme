@@ -23,6 +23,8 @@ use Wikibase\Lexeme\Domain\Model\SenseSet;
 use Wikibase\Lexeme\Infrastructure\ContentLanguagesLexemeTermLanguageCodeValidator;
 use Wikibase\Lexeme\Interactors\PatchLexeme\PatchedLexemeValidator;
 use Wikibase\Lexeme\Interactors\UseCaseError;
+use Wikibase\Lexeme\Tests\Unit\DataModel\NewLexeme;
+use Wikibase\Lexeme\Tests\Unit\DataModel\NewSense;
 use Wikibase\Lexeme\Validation\ItemExistenceChecker;
 use Wikibase\Lexeme\Validation\ItemIdValidator;
 use Wikibase\Lexeme\Validation\LexemeTermsValidator;
@@ -572,7 +574,7 @@ class PatchedLexemeValidatorTest extends TestCase {
 		];
 
 		$statementsValidator = $this->createMock( StatementsValidator::class );
-		$statementsValidator->expects( $this->exactly( 2 ) )
+		$statementsValidator->expects( $this->exactly( 3 ) )
 			->method( 'validateModifiedStatements' )
 			->willReturnCallback( function ( ...$args ) use ( $originalSenseStatements, $patchedSenseStatements ) {
 				if ( $args[3] === '/senses/0/statements' ) {
@@ -587,7 +589,8 @@ class PatchedLexemeValidatorTest extends TestCase {
 			} );
 		$statementsValidator->method( 'getValidatedStatements' )->willReturnOnConsecutiveCalls(
 			new StatementList(),
-			new StatementList( $keptStatement, $addedStatement )
+			new StatementList( $keptStatement, $addedStatement ),
+			new StatementList()
 		);
 
 		$patchedLexeme = $this->newValidator( statementsValidator: $statementsValidator )->validateAndDeserialize(
@@ -601,6 +604,7 @@ class PatchedLexemeValidatorTest extends TestCase {
 						'glosses' => [ 'en' => 'tint', 'en-gb' => 'tint' ],
 						'statements' => $patchedSenseStatements,
 					],
+					[ 'id' => 'L1-S2', 'glosses' => [ 'en' => 'shade' ], 'statements' => [] ],
 				],
 			],
 			$originalLexeme,
@@ -662,6 +666,63 @@ class PatchedLexemeValidatorTest extends TestCase {
 
 		$this->assertEquals( new TermList( [ new Term( 'en', 'colour' ) ] ), $patchedLexeme->getLemmas() );
 		$this->assertEquals( new StatementList( $lexemeStatement ), $patchedLexeme->getStatements() );
+	}
+
+	public function testGivenSenseRemovedFromPatchResult_removesSense(): void {
+		$keptSense = NewSense::havingId( 'S1' )
+			->withGloss( 'en', 'hue' )
+			->andLexeme( 'L1' )
+			->build();
+		$originalLexeme = NewLexeme::create()
+			->withId( 'L1' )
+			->withSense( $keptSense )
+			->withSense( NewSense::havingId( 'S2' )->withGloss( 'en', 'shade' ) )
+			->build();
+		$originalLexemeSerialization = [
+			'lemmas' => [ 'en' => 'color' ],
+			'lexical_category' => 'Q1',
+			'language' => 'Q2',
+			'statements' => [],
+			'senses' => [
+				[ 'id' => 'L1-S1', 'glosses' => [ 'en' => 'hue' ], 'statements' => [] ],
+				[ 'id' => 'L1-S2', 'glosses' => [ 'en' => 'shade' ], 'statements' => [] ],
+			],
+		];
+
+		$patchedLexeme = $this->newValidator()->validateAndDeserialize(
+			[
+				...$originalLexemeSerialization,
+				'senses' => [ [ 'id' => 'L1-S1', 'glosses' => [ 'en' => 'hue' ] ] ],
+			],
+			$originalLexeme,
+			$originalLexemeSerialization,
+		);
+
+		$this->assertEquals( [ $keptSense ], $patchedLexeme->getSenses()->toArray() );
+		$this->assertSame( 3, $patchedLexeme->getNextSenseId() );
+	}
+
+	public function testRemovingAllSenses(): void {
+		$originalLexeme = NewLexeme::create()
+			->withId( 'L1' )
+			->withSense( NewSense::havingId( 'S1' ) )
+			->build();
+		$originalLexemeSerialization = [
+			'lemmas' => [ 'en' => 'color' ],
+			'lexical_category' => 'Q1',
+			'language' => 'Q2',
+			'statements' => [],
+			'senses' => [ [ 'id' => 'L1-S1', 'glosses' => [ 'en' => 'hue' ], 'statements' => [] ] ],
+		];
+
+		$patchedLexeme = $this->newValidator()->validateAndDeserialize(
+			[ ...$originalLexemeSerialization, 'senses' => [] ],
+			$originalLexeme,
+			$originalLexemeSerialization,
+		);
+
+		$this->assertTrue( $patchedLexeme->getSenses()->isEmpty() );
+		$this->assertSame( 2, $patchedLexeme->getNextSenseId() );
 	}
 
 	public function testGivenSenseWithoutKnownId_validatesButDoesNotAddIt(): void {

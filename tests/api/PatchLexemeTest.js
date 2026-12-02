@@ -183,6 +183,26 @@ describe( 'PATCH /entities/lexemes/{lexeme_id}', () => {
 		}
 	} );
 
+	it( 'can remove a sense', async () => {
+		const createResponse = await newCreateLexemeRequestBuilder( {
+			lemmas: { en: `test-lemma-${ utils.uniq() }` },
+			lexical_category: itemId,
+			language: itemId,
+			senses: [
+				{ glosses: { en: 'sense to remove' } },
+				{ glosses: { en: 'kept sense' } }
+			]
+		} ).makeRequest();
+		const lexemeWithSensesId = createResponse.body.id;
+		const keptSense = createResponse.body.senses[ 1 ];
+
+		const response = await newPatchLexemeRequestBuilder( lexemeWithSensesId, [
+			{ op: 'remove', path: '/senses/0' }
+		] ).makeRequest();
+
+		assert.deepStrictEqual( response.body.senses, [ keptSense ] );
+	} );
+
 	it( 'patches a lexeme with edit metadata provided', async () => {
 		const user = await action.robby();
 		const tag = await action.makeTag( 'e2e test tag', 'Created during e2e test', true );

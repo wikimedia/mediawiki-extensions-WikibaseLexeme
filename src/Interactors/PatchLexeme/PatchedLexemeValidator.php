@@ -58,7 +58,7 @@ class PatchedLexemeValidator {
 			senses: $this->validateSenses(
 				$patchedSerialization[ 'senses' ] ?? [],
 				$originalSerialization[ 'senses' ] ?? [],
-				$originalLexeme->getSenses()->copy()
+				$originalLexeme->getSenses()
 			),
 		);
 
@@ -271,30 +271,34 @@ class PatchedLexemeValidator {
 		);
 		$originalSenseStatementsSerialization = array_column( $originalSensesSerialization, 'statements', 'id' );
 
+		$patchedSenses = new SenseSet();
 		foreach ( $patchedSensesSerialization as $index => $patchedSense ) {
 			$id = $patchedSense[ 'id' ] ?? null;
 			$existingSense = is_string( $id ) ? $existingSenses[ $id ] ?? null : null;
-			$this->validateAndApplyPatchedSense(
+			$validatedSense = $this->validatePatchedSense(
 				$patchedSense,
 				"/senses/$index",
 				$existingSense ?? new BlankSense(),
 				$existingSense ? $originalSenseStatementsSerialization[ $id ] ?? [] : []
 			);
+
+			if ( $existingSense ) {
+				$patchedSenses->add( $validatedSense );
+			}
 		}
 
-		// A copy of the originals get modified here, but we should create them from the patched serialization instead.
-		return $originalSenses;
+		return $patchedSenses;
 	}
 
 	/**
 	 * @throws UseCaseError
 	 */
-	private function validateAndApplyPatchedSense(
+	private function validatePatchedSense(
 		mixed $patchedSense,
 		string $path,
-		Sense $sense,
+		Sense $originalSense,
 		array $originalStatementsSerialization
-	): void {
+	): Sense {
 		if ( !is_array( $patchedSense ) ) {
 			throw UseCaseError::newPatchResultInvalidValue( $patchedSense, $path );
 		}
@@ -305,23 +309,18 @@ class PatchedLexemeValidator {
 		$glosses = $this->validateTerms( $patchedSense[ 'glosses' ], "$path/glosses" );
 		$statements = $this->validateStatements(
 			$patchedSense[ 'statements' ] ?? [],
-			$sense->getStatements(),
+			$originalSense->getStatements(),
 			$originalStatementsSerialization,
 			"$path/statements"
 		);
 		$this->assertNoReadOnlyStatementModifications(
 			$patchedSense[ 'statements' ] ?? [],
 			$statements,
-			$sense->getStatements(),
+			$originalSense->getStatements(),
 			"$path/statements"
 		);
 
-		$sense->getGlosses()->clear();
-		$sense->getGlosses()->addAll( $glosses );
-		$sense->getStatements()->clear();
-		foreach ( $statements as $statement ) {
-			$sense->getStatements()->addStatement( $statement );
-		}
+		return new Sense( $originalSense->getId(), $glosses, $statements );
 	}
 
 	/**
