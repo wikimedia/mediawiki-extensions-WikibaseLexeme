@@ -11,6 +11,7 @@ use Wikibase\Lexeme\Domain\DummyObjects\BlankSense;
 use Wikibase\Lexeme\Domain\Model\Form;
 use Wikibase\Lexeme\Domain\Model\Lexeme;
 use Wikibase\Lexeme\Domain\Model\Sense;
+use Wikibase\Lexeme\Domain\Model\SenseSet;
 use Wikibase\Lexeme\Interactors\UseCaseError;
 use Wikibase\Lexeme\Validation\ItemIdValidator;
 use Wikibase\Lexeme\Validation\LexemeTermsValidator;
@@ -37,41 +38,35 @@ class PatchedLexemeValidator {
 		Lexeme $originalLexeme,
 		array $originalSerialization
 	): Lexeme {
-
 		$this->assertNoMissingMandatoryFields( $patchedSerialization );
 		$this->assertNoIllegalModification( $patchedSerialization, $originalLexeme );
 
-		$patchedLexeme = $originalLexeme->copy();
-		$patchedLexeme->setLemmas( $this->validateTerms( $patchedSerialization[ 'lemmas' ], '/lemmas' ) );
+		$patchedLexeme = new Lexeme(
+			$originalLexeme->getId(),
+			$this->validateTerms( $patchedSerialization[ 'lemmas' ], '/lemmas' ),
+			$this->validateItemId( $patchedSerialization[ 'lexical_category' ], '/lexical_category' ),
+			$this->validateItemId( $patchedSerialization[ 'language' ], '/language' ),
+			$this->validateStatements(
+				$patchedSerialization['statements'] ?? [],
+				$originalLexeme->getStatements(),
+				$originalSerialization['statements'],
+				'/statements'
+			),
+			nextFormId: $originalLexeme->getNextFormId(),
+			forms: $originalLexeme->getForms()->copy(), // TODO T442835
+			nextSenseId: $originalLexeme->getNextSenseId(),
+			senses: $this->validateSenses(
+				$patchedSerialization[ 'senses' ] ?? [],
+				$originalSerialization[ 'senses' ] ?? [],
+				$originalLexeme->getSenses()->copy()
+			),
+		);
 
-		$patchedLexeme->setLanguage(
-			$this->validateItemId( $patchedSerialization[ 'language' ], '/language' )
-		);
-		$patchedLexeme->setLexicalCategory(
-			$this->validateItemId( $patchedSerialization[ 'lexical_category' ], '/lexical_category' )
-		);
-
-		$patchedStatements = $this->validateStatements(
-			$patchedSerialization[ 'statements' ] ?? [],
-			$originalLexeme->getStatements(),
-			$originalSerialization[ 'statements' ],
-			'/statements'
-		);
 		$this->assertNoReadOnlyStatementModifications(
 			$patchedSerialization[ 'statements' ] ?? [],
-			$patchedStatements,
+			$patchedLexeme->getStatements(),
 			$originalLexeme->getStatements(),
 			'/statements'
-		);
-		$patchedLexeme->getStatements()->clear();
-		foreach ( $patchedStatements as $statement ) {
-			$patchedLexeme->getStatements()->addStatement( $statement );
-		}
-
-		$this->applyPatchedSenses(
-			$patchedSerialization[ 'senses' ] ?? [],
-			$originalSerialization[ 'senses' ] ?? [],
-			$patchedLexeme
 		);
 
 		return $patchedLexeme;
@@ -264,12 +259,12 @@ class PatchedLexemeValidator {
 	 *
 	 * @throws UseCaseError
 	 */
-	private function applyPatchedSenses(
+	private function validateSenses(
 		array $patchedSensesSerialization,
 		array $originalSensesSerialization,
-		Lexeme $patchedLexeme
-	): void {
-		$existingSenses = $patchedLexeme->getSenses()->toArray();
+		SenseSet $originalSenses
+	): SenseSet {
+		$existingSenses = $originalSenses->toArray();
 		$existingSenses = array_combine(
 			array_map( static fn ( Sense $sense ) => $sense->getId()->getSerialization(), $existingSenses ),
 			$existingSenses
@@ -286,6 +281,9 @@ class PatchedLexemeValidator {
 				$existingSense ? $originalSenseStatementsSerialization[ $id ] ?? [] : []
 			);
 		}
+
+		// A copy of the originals get modified here, but we should create them from the patched serialization instead.
+		return $originalSenses;
 	}
 
 	/**
