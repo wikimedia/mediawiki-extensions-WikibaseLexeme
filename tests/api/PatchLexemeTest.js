@@ -203,6 +203,77 @@ describe( 'PATCH /entities/lexemes/{lexeme_id}', () => {
 		assert.deepStrictEqual( response.body.senses, [ keptSense ] );
 	} );
 
+	it( 'modifies representations, grammatical features, and statements of an existing form', async () => {
+		const createResponse = await newCreateLexemeRequestBuilder( {
+			lemmas: { en: `test-lemma-${ utils.uniq() }` },
+			lexical_category: itemId,
+			language: itemId,
+			forms: [
+				{
+					representations: { en: 'original representation' },
+					grammatical_features: [ itemId ],
+					statements: {
+						[ stringPropertyId ]: [ {
+							property: { id: stringPropertyId },
+							value: { type: 'value', content: 'original form statement value' }
+						} ]
+					}
+				},
+				{ representations: { en: 'untouched representation' } }
+			]
+		} ).makeRequest();
+		const lexemeWithFormsId = createResponse.body.id;
+		const [ originalForm, untouchedForm ] = createResponse.body.forms;
+		const originalStatementId = originalForm.statements[ stringPropertyId ][ 0 ].id;
+
+		const response = await newPatchLexemeRequestBuilder( lexemeWithFormsId, [
+			{ op: 'replace', path: '/forms/0/representations/en', value: 'modified representation' },
+			{ op: 'add', path: '/forms/0/representations/en-gb', value: 'added representation' },
+			{ op: 'remove', path: '/forms/0/grammatical_features/0' },
+			{
+				op: 'replace',
+				path: `/forms/0/statements/${ stringPropertyId }/0/value/content`,
+				value: 'modified form statement value'
+			}
+		] ).makeRequest();
+
+		expect( response ).to.have.status( 200 );
+		const getResponse = await newGetLexemeRequestBuilder( lexemeWithFormsId ).makeRequest();
+		for ( const { body } of [ response, getResponse ] ) {
+			const [ patchedForm, otherForm ] = body.forms;
+			assert.strictEqual( patchedForm.id, originalForm.id );
+			assert.deepStrictEqual(
+				patchedForm.representations,
+				{ en: 'modified representation', 'en-gb': 'added representation' }
+			);
+			assert.deepStrictEqual( patchedForm.grammatical_features, [] );
+			const [ patchedStatement ] = patchedForm.statements[ stringPropertyId ];
+			assert.strictEqual( patchedStatement.id, originalStatementId );
+			assert.strictEqual( patchedStatement.value.content, 'modified form statement value' );
+			assert.deepStrictEqual( otherForm, untouchedForm );
+		}
+	} );
+
+	it( 'can remove a form', async () => {
+		const createResponse = await newCreateLexemeRequestBuilder( {
+			lemmas: { en: `test-lemma-${ utils.uniq() }` },
+			lexical_category: itemId,
+			language: itemId,
+			forms: [
+				{ representations: { en: 'form to remove' }, grammatical_features: [ itemId ] },
+				{ representations: { en: 'kept form' }, grammatical_features: [ itemId ] }
+			]
+		} ).makeRequest();
+		const lexemeWithFormsId = createResponse.body.id;
+		const keptForm = createResponse.body.forms[ 1 ];
+
+		const response = await newPatchLexemeRequestBuilder( lexemeWithFormsId, [
+			{ op: 'remove', path: '/forms/0' }
+		] ).makeRequest();
+
+		assert.deepStrictEqual( response.body.forms, [ keptForm ] );
+	} );
+
 	it( 'patches a lexeme with edit metadata provided', async () => {
 		const user = await action.robby();
 		const tag = await action.makeTag( 'e2e test tag', 'Created during e2e test', true );
@@ -325,22 +396,22 @@ describe( 'PATCH /entities/lexemes/{lexeme_id}', () => {
 		[
 			{
 				name: 'modifies lexeme ID',
-				patch: [ { op: 'replace', path: '/id', value: 'L999999' } ],
+				patch: () => [ { op: 'replace', path: '/id', value: 'L999999' } ],
 				path: '/id'
 			},
 			{
 				name: 'modifies form ID',
-				patch: [ { op: 'replace', path: '/forms/0/id', value: `${ lexemeId }-F999999` } ],
+				patch: () => [ { op: 'replace', path: '/forms/0/id', value: `${ lexemeId }-F999999` } ],
 				path: '/forms/0/id'
 			},
 			{
 				name: 'modifies sense ID',
-				patch: [ { op: 'replace', path: '/senses/0/id', value: 'L999999-S999999' } ],
+				patch: () => [ { op: 'replace', path: '/senses/0/id', value: `${ lexemeId }-S999999` } ],
 				path: '/senses/0/id'
 			}
 		].forEach( ( { name, patch, path } ) => {
 			it( `returns patch-result-modified-read-only-value when patch ${ name }`, async () => {
-				const response = await newPatchLexemeRequestBuilder( lexemeId, patch ).makeRequest();
+				const response = await newPatchLexemeRequestBuilder( lexemeId, patch() ).makeRequest();
 
 				assertValidError( response, 422, 'patch-result-modified-read-only-value', {
 					path: path
@@ -408,6 +479,16 @@ describe( 'PATCH /entities/lexemes/{lexeme_id}', () => {
 				name: 'senses not a list',
 				path: '/senses',
 				invalidValue: { 'not-a-list': { glosses: { en: 'gloss' } } }
+			},
+			{
+				name: 'invalid forms type',
+				path: '/forms',
+				invalidValue: 'not an array'
+			},
+			{
+				name: 'forms not a list',
+				path: '/forms',
+				invalidValue: { 'not-a-list': { representations: { en: 'representation' } } }
 			}
 		].forEach( ( { name, path, invalidValue } ) => {
 			it( `responds 422 - ${ name }`, async () => {
@@ -545,6 +626,62 @@ describe( 'PATCH /entities/lexemes/{lexeme_id}', () => {
 				} ],
 				expectedCode: 'patch-result-referenced-resource-not-found',
 				expectedContext: { path: '/senses/0/statements/P999999999/0/property/id', value: 'P999999999' }
+			},
+			{
+				name: 'form representations missing',
+				patch: [ { op: 'remove', path: '/forms/0/representations' } ],
+				expectedCode: 'patch-result-missing-field',
+				expectedContext: { path: '/forms/0', field: 'representations' }
+			},
+			{
+				name: 'empty form representation',
+				patch: [ { op: 'replace', path: '/forms/0/representations/en', value: '' } ],
+				expectedCode: 'patch-result-invalid-value',
+				expectedContext: { path: '/forms/0/representations/en', value: '' }
+			},
+			{
+				name: 'invalid form representation language',
+				patch: [ {
+					op: 'add',
+					path: '/forms/0/representations/not-a-valid-language-code',
+					value: 'representation'
+				} ],
+				expectedCode: 'patch-result-invalid-key',
+				expectedContext: { path: '/forms/0/representations', key: 'not-a-valid-language-code' }
+			},
+			{
+				name: 'form representation too long',
+				patch: [ { op: 'replace', path: '/forms/0/representations/en', value: 'x'.repeat( 1001 ) } ],
+				expectedCode: 'patch-result-value-too-long',
+				expectedContext: { path: '/forms/0/representations/en', limit: 1000 }
+			},
+			{
+				name: 'grammatical features not an array',
+				patch: [ { op: 'replace', path: '/forms/0/grammatical_features', value: { feature: 'Q123' } } ],
+				expectedCode: 'patch-result-invalid-value',
+				expectedContext: { path: '/forms/0/grammatical_features', value: { feature: 'Q123' } }
+			},
+			{
+				name: 'invalid grammatical feature',
+				patch: [ { op: 'replace', path: '/forms/0/grammatical_features/0', value: 'not-an-item-id' } ],
+				expectedCode: 'patch-result-invalid-value',
+				expectedContext: { path: '/forms/0/grammatical_features/0', value: 'not-an-item-id' }
+			},
+			{
+				name: 'non-existent item as grammatical feature',
+				patch: [ { op: 'replace', path: '/forms/0/grammatical_features/0', value: 'Q99999999' } ],
+				expectedCode: 'patch-result-referenced-resource-not-found',
+				expectedContext: { path: '/forms/0/grammatical_features/0', value: 'Q99999999' }
+			},
+			{
+				name: 'form statement property does not exist',
+				patch: [ {
+					op: 'add',
+					path: '/forms/0/statements/P999999999',
+					value: [ { property: { id: 'P999999999' }, value: { type: 'novalue' } } ]
+				} ],
+				expectedCode: 'patch-result-referenced-resource-not-found',
+				expectedContext: { path: '/forms/0/statements/P999999999/0/property/id', value: 'P999999999' }
 			}
 		].forEach( ( { name, patch, expectedCode, expectedContext } ) => {
 			it( `responds 422 - ${ name }`, async () => {
@@ -689,6 +826,5 @@ describe( 'PATCH /entities/lexemes/{lexeme_id}', () => {
 				} );
 			} );
 		} );
-
 	} );
 } );

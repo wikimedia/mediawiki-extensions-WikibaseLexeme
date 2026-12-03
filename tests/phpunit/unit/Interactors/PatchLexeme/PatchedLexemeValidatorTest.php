@@ -931,6 +931,330 @@ class PatchedLexemeValidatorTest extends TestCase {
 		];
 	}
 
+	public function testGivenPatchedForms_appliesRepresentationGrammaticalStatementChangesToExistingForms(): void {
+		$keptStatement = new Statement( new PropertyNoValueSnak( new NumericPropertyId( 'P1' ) ), guid: 'L1-F1$kept' );
+		$addedStatement = new Statement( new PropertySomeValueSnak( new NumericPropertyId( 'P2' ) ) );
+		$untouchedForm = new Form(
+			new FormId( 'L1-F2' ),
+			new TermList( [ new Term( 'en', 'colors' ) ] ),
+			[]
+		);
+		$originalLexeme = self::newOriginalLexeme();
+		$originalLexeme->addOrUpdateForm( new Form(
+			new FormId( 'L1-F1' ),
+			new TermList( [ new Term( 'en', 'color' ) ] ),
+			[ new ItemId( 'Q1' ) ],
+			new StatementList( $keptStatement )
+		) );
+		$originalLexeme->addOrUpdateForm( $untouchedForm );
+
+		$originalFormStatements = [ 'P1' => [ [ 'id' => 'L1-F1$kept' ] ] ];
+		$patchedFormStatements = [
+		'P1' => [ [ 'id' => 'L1-F1$kept' ] ],
+		'P2' => [ [ 'property' => [ 'id' => 'P2' ] ] ],
+		];
+
+		$statementsValidator = $this->createMock( StatementsValidator::class );
+		$statementsValidator->expects( $this->exactly( 3 ) )
+		->method( 'validateModifiedStatements' )
+		->willReturnCallback( function ( ...$args ) use ( $originalFormStatements, $patchedFormStatements ) {
+			if ( $args[3] === '/forms/0/statements' ) {
+				$this->assertSame( $originalFormStatements, $args[0] );
+				$this->assertEquals( new StatementList( new Statement(
+					new PropertyNoValueSnak( new NumericPropertyId( 'P1' ) ),
+					guid: 'L1-F1$kept'
+				) ), $args[1] );
+				$this->assertSame( $patchedFormStatements, $args[2] );
+			}
+			return null;
+		} );
+		$statementsValidator->method( 'getValidatedStatements' )->willReturnOnConsecutiveCalls(
+			new StatementList(),
+			new StatementList( $keptStatement, $addedStatement ),
+			new StatementList()
+		);
+
+		$patchedLexeme = $this->newValidator( statementsValidator: $statementsValidator )->validateAndDeserialize(
+			[
+			...self::newSerialization(),
+			'forms' => [
+				[
+					'id' => 'L1-F1',
+					'representations' => [ 'en' => 'colour', 'en-gb' => 'colour' ],
+					'grammatical_features' => [ 'Q2' ],
+					'statements' => $patchedFormStatements,
+				],
+				[
+					'id' => 'L1-F2',
+					'representations' => [ 'en' => 'colors' ],
+					'grammatical_features' => [],
+					'statements' => [],
+				],
+			],
+			],
+			$originalLexeme,
+			[
+			...self::newSerialization(),
+			'forms' => [
+				[
+					'id' => 'L1-F1',
+					'representations' => [ 'en' => 'color' ],
+					'grammatical_features' => [ 'Q1' ],
+					'statements' => $originalFormStatements,
+				],
+				[
+					'id' => 'L1-F2',
+					'representations' => [ 'en' => 'colors' ],
+					'grammatical_features' => [],
+					'statements' => [],
+				],
+			],
+			]
+		);
+
+		$this->assertEquals(
+			[
+			new Form(
+				new FormId( 'L1-F1' ),
+				new TermList( [ new Term( 'en', 'colour' ), new Term( 'en-gb', 'colour' ) ] ),
+				[ new ItemId( 'Q2' ) ],
+				new StatementList( $keptStatement, $addedStatement )
+			),
+			$untouchedForm,
+			],
+			$patchedLexeme->getForms()->toArray()
+		);
+		$this->assertEquals(
+			new TermList( [ new Term( 'en', 'color' ) ] ),
+			$originalLexeme->getForm( new FormId( 'L1-F1' ) )->getRepresentations()
+		);
+		$this->assertEquals(
+			[ new ItemId( 'Q1' ) ],
+			$originalLexeme->getForm( new FormId( 'L1-F1' ) )->getGrammaticalFeatures()
+		);
+	}
+
+	public function testGivenPatchedForms_keepsValidatedLemmasAndLexemeStatements(): void {
+		$lexemeStatement = new Statement( new PropertyNoValueSnak( new NumericPropertyId( 'P1' ) ), guid: 'L1$s' );
+		$originalLexeme = self::newOriginalLexeme();
+		$originalLexeme->getStatements()->addStatement( $lexemeStatement );
+
+		$statementsValidator = $this->createStub( StatementsValidator::class );
+		$statementsValidator->method( 'getValidatedStatements' )->willReturnOnConsecutiveCalls(
+			new StatementList( $lexemeStatement ),
+			new StatementList()
+		);
+
+		$originalSerialization = [
+			...self::newSerialization(),
+			'statements' => [ 'P1' => [ [ 'id' => 'L1$s' ] ] ],
+		];
+
+		$patchedLexeme = $this->newValidator( statementsValidator: $statementsValidator )->validateAndDeserialize(
+			[
+				...$originalSerialization,
+				'lemmas' => [ 'en' => 'colour' ],
+				'forms' => [ [ 'representations' => [ 'en' => 'colour' ] ] ],
+			],
+			$originalLexeme,
+			$originalSerialization
+		);
+
+		$this->assertEquals( new TermList( [ new Term( 'en', 'colour' ) ] ), $patchedLexeme->getLemmas() );
+		$this->assertEquals( new StatementList( $lexemeStatement ), $patchedLexeme->getStatements() );
+	}
+
+	public function testGivenFormRemovedFromPatchResult_removesForm(): void {
+		$keptForm = new Form(
+			new FormId( 'L1-F1' ),
+			new TermList( [ new Term( 'en', 'colour' ) ] ),
+			[ new ItemId( 'Q1' ) ]
+		);
+		$originalLexeme = self::newOriginalLexeme();
+		$originalLexeme->addOrUpdateForm( $keptForm );
+		$originalLexeme->addOrUpdateForm( new Form(
+			new FormId( 'L1-F2' ),
+			new TermList( [ new Term( 'en', 'colours' ) ] ),
+			[]
+		) );
+
+		$originalSerialization = [
+			...self::newSerialization(),
+			'forms' => [
+				[
+					'id' => 'L1-F1',
+					'representations' => [ 'en' => 'colour' ],
+					'grammatical_features' => [ 'Q1' ],
+					'statements' => [],
+				],
+				[
+					'id' => 'L1-F2',
+					'representations' => [ 'en' => 'colours' ],
+					'grammatical_features' => [],
+					'statements' => [],
+				],
+			],
+		];
+
+		$patchedLexeme = $this->newValidator()->validateAndDeserialize(
+			[
+				...$originalSerialization,
+				'forms' => [ $originalSerialization[ 'forms' ][ 0 ] ],
+			],
+			$originalLexeme,
+			$originalSerialization
+		);
+
+		$this->assertEquals( [ $keptForm ], $patchedLexeme->getForms()->toArray() );
+		$this->assertSame( 7, $patchedLexeme->getNextFormId() );
+	}
+
+	public function testRemovingAllForms(): void {
+		$originalLexeme = self::newOriginalLexeme();
+		$originalLexeme->addOrUpdateForm( new Form(
+			new FormId( 'L1-F1' ),
+			new TermList( [ new Term( 'en', 'colour' ) ] ),
+			[]
+		) );
+
+		$originalSerialization = [
+			...self::newSerialization(),
+			'forms' => [
+				[
+					'id' => 'L1-F1',
+					'representations' => [ 'en' => 'colour' ],
+					'grammatical_features' => [],
+					'statements' => [],
+				],
+			],
+		];
+
+		$patchedLexeme = $this->newValidator()->validateAndDeserialize(
+			[ ...$originalSerialization, 'forms' => [] ],
+			$originalLexeme,
+			$originalSerialization
+		);
+
+		$this->assertTrue( $patchedLexeme->getForms()->isEmpty() );
+		$this->assertSame( 7, $patchedLexeme->getNextFormId() );
+	}
+
+	public function testGivenFormWithoutKnownId_validatesButDoesNotAddIt(): void {
+		$patchedLexeme = $this->newValidator()->validateAndDeserialize(
+			[ ...self::newSerialization(), 'forms' => [ [
+				'representations' => [ 'en' => 'colour' ],
+				'grammatical_features' => [ 'Q1' ],
+			] ] ],
+			self::newOriginalLexeme(),
+			self::newSerialization()
+		);
+
+		$this->assertTrue( $patchedLexeme->getForms()->isEmpty() );
+		$this->assertSame( 7, $patchedLexeme->getNextFormId() );
+	}
+
+	/**
+	 * @dataProvider provideInvalidForms
+	 */
+	public function testGivenInvalidForms_throws( mixed $patchedForms, UseCaseError $expectedError ): void {
+		try {
+			$this->newValidator()->validateAndDeserialize(
+				[ ...self::newSerialization(), 'forms' => $patchedForms ],
+				self::newOriginalLexeme(),
+				self::newSerialization()
+			);
+			$this->fail( 'Expected a UseCaseError' );
+		} catch ( UseCaseError $e ) {
+			$this->assertEquals( $expectedError, $e );
+		}
+	}
+
+	public static function provideInvalidForms(): Generator {
+		yield 'forms not an array' => [
+			'potato',
+			UseCaseError::newPatchResultInvalidValue( 'potato', '/forms' ),
+		];
+		yield 'form not an array' => [
+			[ 'potato' ],
+			UseCaseError::newPatchResultInvalidValue( 'potato', '/forms/0' ),
+		];
+		yield 'forms not a list' => [
+			[ 'foo' => [ 'representations' => [ 'en' => 'colours' ] ] ],
+			UseCaseError::newPatchResultInvalidValue( [
+				'foo' => [ 'representations' => [ 'en' => 'colours' ] ],
+			], '/forms' ),
+		];
+		yield 'missing representations' => [
+			[ [ 'grammatical_features' => [] ] ],
+			UseCaseError::newMissingFieldInPatchResult( '/forms/0', 'representations' ),
+		];
+		yield 'representations not an object' => [
+			[ [ 'representations' => [ 'color' ] ] ],
+			UseCaseError::newPatchResultInvalidValue( [ 'color' ], '/forms/0/representations' ),
+		];
+		yield 'invalid representation language' => [
+			[ [ 'representations' => [ 'xyz' => 'color' ] ] ],
+			UseCaseError::newPatchResultInvalidKey( '/forms/0/representations', 'xyz' ),
+		];
+		yield 'empty representation' => [
+			[ [ 'representations' => [ 'en' => '' ] ] ],
+			UseCaseError::newPatchResultInvalidValue( '', '/forms/0/representations/en' ),
+		];
+		yield 'representation too long' => [
+			[ [ 'representations' => [ 'en' => str_repeat( 'x', 1001 ) ] ] ],
+			UseCaseError::newPatchResultValueTooLong( '/forms/0/representations/en', 1000 ),
+		];
+		yield 'grammatical features not a list' => [
+			[ [ 'representations' => [ 'en' => 'color' ], 'grammatical_features' => [ 'feature' => 'Q1' ] ] ],
+			UseCaseError::newPatchResultInvalidValue( [ 'feature' => 'Q1' ], '/forms/0/grammatical_features' ),
+		];
+		yield 'invalid grammatical feature' => [
+			[ [ 'representations' => [ 'en' => 'color' ], 'grammatical_features' => [ 'not-an-item-id' ] ] ],
+			UseCaseError::newPatchResultInvalidValue( 'not-an-item-id', '/forms/0/grammatical_features/0' ),
+		];
+		yield 'form statements not an array' => [
+			[ [ 'representations' => [ 'en' => 'color' ], 'statements' => 'potato' ] ],
+			UseCaseError::newPatchResultInvalidValue( 'potato', '/forms/0/statements' ),
+		];
+	}
+
+	public function testGivenFormStatementsValidationError_throwsWithFormPath(): void {
+		$statementsValidator = $this->createStub( StatementsValidator::class );
+		$statementsValidator->method( 'getValidatedStatements' )->willReturn( new StatementList() );
+		$statementsValidator->method( 'validateModifiedStatements' )->willReturnCallback(
+			static fn ( $originalSerialization, $originalStatements, $patchedSerialization, $path ) =>
+				$path === '/forms/0/statements' ?
+					new ValidationError( StatementValidator::CODE_PROPERTY_NOT_FOUND, [
+						StatementValidator::CONTEXT_PATH => "$path/P999/0/property/id",
+						StatementValidator::CONTEXT_VALUE => 'P999',
+					] ) :
+					null
+		);
+
+		try {
+			$this->newValidator( statementsValidator: $statementsValidator )->validateAndDeserialize(
+				[
+					...self::newSerialization(),
+					'forms' => [ [
+						'representations' => [ 'en' => 'color' ],
+						'statements' => [ 'P999' => [ [] ] ],
+					] ],
+				],
+				self::newOriginalLexeme(),
+				self::newSerialization()
+			);
+			$this->fail( 'Expected a UseCaseError' );
+		} catch ( UseCaseError $e ) {
+			$this->assertEquals(
+				UseCaseError::newPatchResultReferencedResourceNotFound(
+					'/forms/0/statements/P999/0/property/id',
+					'P999'
+				),
+				$e
+			);
+		}
+	}
+
 	private function newValidator(
 		?ItemIdValidator $itemIdValidator = null,
 		?StatementsValidator $statementsValidator = null

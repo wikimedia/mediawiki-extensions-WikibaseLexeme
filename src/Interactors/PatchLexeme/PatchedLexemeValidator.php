@@ -7,8 +7,10 @@ use Wikibase\DataModel\Entity\ItemId;
 use Wikibase\DataModel\Statement\Statement;
 use Wikibase\DataModel\Statement\StatementList;
 use Wikibase\DataModel\Term\TermList;
+use Wikibase\Lexeme\Domain\DummyObjects\BlankForm;
 use Wikibase\Lexeme\Domain\DummyObjects\BlankSense;
 use Wikibase\Lexeme\Domain\Model\Form;
+use Wikibase\Lexeme\Domain\Model\FormSet;
 use Wikibase\Lexeme\Domain\Model\Lexeme;
 use Wikibase\Lexeme\Domain\Model\Sense;
 use Wikibase\Lexeme\Domain\Model\SenseSet;
@@ -42,14 +44,6 @@ class PatchedLexemeValidator {
 		$this->assertIdNotModified( $patchedSerialization, $originalLexeme );
 		$this->assertFieldIsList( 'senses', $patchedSerialization );
 		$this->assertFieldIsList( 'forms', $patchedSerialization );
-		$this->assertNoSubEntityIdModification( // TODO move into forms validation method
-			'/forms',
-			array_map(
-				static fn ( Form $form ) => $form->getId()->getSerialization(),
-				$originalLexeme->getForms()->toArray()
-			),
-			$patchedSerialization['forms'] ?? [],
-		);
 
 		$patchedLexeme = new Lexeme(
 			$originalLexeme->getId(),
@@ -63,7 +57,11 @@ class PatchedLexemeValidator {
 				'/statements'
 			),
 			nextFormId: $originalLexeme->getNextFormId(),
-			forms: $originalLexeme->getForms()->copy(), // TODO T442835
+			forms: $this->validateForms(
+				$patchedSerialization[ 'forms' ] ?? [],
+				$originalSerialization[ 'forms' ] ?? [],
+				$originalLexeme->getForms()
+			),
 			nextSenseId: $originalLexeme->getNextSenseId(),
 			senses: $this->validateSenses(
 				$patchedSerialization[ 'senses' ] ?? [],
@@ -80,8 +78,6 @@ class PatchedLexemeValidator {
 		);
 
 		return $patchedLexeme;
-			// TODO check that all fields possible in lexeme are valid
-			// such as forms, that have their own validators, etc
 	}
 
 	/**
@@ -119,6 +115,7 @@ class PatchedLexemeValidator {
 		array $patchedSerialization
 	): void {
 		$patchedIds = array_map( static fn ( $patched ) => $patched[ 'id' ] ?? null, $patchedSerialization );
+
 		$seenIds = []; // track which IDs have been seen in the patch result to detect duplicates
 
 		foreach ( $patchedIds as $index => $id ) {
@@ -168,7 +165,7 @@ class PatchedLexemeValidator {
 				ItemIdValidator::CODE_INVALID_VALUE
 				=> UseCaseError::newPatchResultInvalidValue( $itemId, $path ),
 				ItemIdValidator::CODE_REFERENCED_RESOURCE_NOT_FOUND
-				=> UseCaseError::newPatchResultReferencedResourceNotFound( $itemId, $path )
+				=> UseCaseError::newPatchResultReferencedResourceNotFound( $path, $itemId )
 			};
 		}
 
@@ -252,6 +249,7 @@ class PatchedLexemeValidator {
 			array_map( static fn ( Sense $sense ) => $sense->getId()->getSerialization(), $existingSenses ),
 			$existingSenses
 		);
+
 		$originalSenseStatementsSerialization = array_column( $originalSensesSerialization, 'statements', 'id' );
 
 		$patchedSenses = new SenseSet();
@@ -307,6 +305,87 @@ class PatchedLexemeValidator {
 	}
 
 	/**
+	 * Forms without the ID of an existing form are validated but not added yet.
+	 *
+	 * @throws UseCaseError
+	 */
+	private function validateForms(
+		array $patchedFormsSerialization,
+		array $originalFormsSerialization,
+		FormSet $originalForms
+	): FormSet {
+		$existingForms = $originalForms->toArray();
+		$this->assertNoSubEntityIdModification(
+			'/forms',
+			array_map( static fn ( Form $form ) => $form->getId()->getSerialization(), $existingForms ),
+			$patchedFormsSerialization,
+		);
+
+		$formsById = array_combine(
+			array_map( static fn ( Form $form ) => $form->getId()->getSerialization(), $existingForms ),
+			$existingForms
+		);
+
+		$originalFormStatementsSerialization = array_column( $originalFormsSerialization, 'statements', 'id' );
+
+		$patchedForms = new FormSet();
+		foreach ( $patchedFormsSerialization as $index => $patchedForm ) {
+			$id = $patchedForm[ 'id' ] ?? null;
+			$existingForm = is_string( $id ) ? $formsById[ $id ] ?? null : null;
+			$validatedForm = $this->validatePatchedForm(
+				$patchedForm,
+				"/forms/$index",
+				$existingForm ?? new BlankForm(),
+				$existingForm ? $originalFormStatementsSerialization[ $id ] ?? [] : []
+			);
+
+			if ( $existingForm ) {
+				$patchedForms->add( $validatedForm );
+			}
+		}
+		return $patchedForms;
+	}
+
+	/**
+	 * @throws UseCaseError
+	 */
+	private function validatePatchedForm(
+		mixed $patchedForm,
+		string $path,
+		Form $originalForm,
+		array $originalStatementsSerialization
+	): Form {
+		if ( !is_array( $patchedForm ) ) {
+			throw UseCaseError::newPatchResultInvalidValue( $patchedForm, $path );
+		}
+		if ( !array_key_exists( 'representations', $patchedForm ) ) {
+			throw UseCaseError::newMissingFieldInPatchResult( $path, 'representations' );
+		}
+
+		$representations = $this->validateTerms( $patchedForm[ 'representations' ], "$path/representations" );
+
+		$patchedForm[ 'grammatical_features' ] ??= [];
+		$this->assertFieldIsList( 'grammatical_features', $patchedForm, $path );
+
+		$grammaticalFeatures = [];
+		foreach ( $patchedForm[ 'grammatical_features' ] as $index => $itemIdSerialization ) {
+			$grammaticalFeatures[] = $this->validateItemId(
+				$itemIdSerialization,
+				"$path/grammatical_features/$index"
+			);
+		}
+
+		$statements = $this->validateStatements(
+			$patchedForm[ 'statements' ] ?? [],
+			$originalForm->getStatements(),
+			$originalStatementsSerialization,
+			"$path/statements"
+		);
+
+		return new Form( $originalForm->getId(), $representations, $grammaticalFeatures, $statements );
+	}
+
+	/**
 	 * @throws UseCaseError
 	 */
 	private function assertNoReadOnlyStatementModifications(
@@ -315,6 +394,7 @@ class PatchedLexemeValidator {
 		StatementList $originalStatements,
 		string $path
 	): void {
+
 		$originalStatementIds = $this->getStatementIds( $originalStatements );
 		foreach ( array_count_values( $this->getStatementIds( $patchedStatements ) ) as $id => $occurrences ) {
 			if ( $occurrences > 1 || !in_array( $id, $originalStatementIds, true ) ) {
@@ -352,7 +432,10 @@ class PatchedLexemeValidator {
 		throw new LogicException( "Statement ID '$id' not found in patch result" );
 	}
 
-	public function assertFieldIsList( string $field, array $patchedSerialization ): void {
+	/**
+	 * @throws UseCaseError
+	 */
+	private function assertFieldIsList( string $field, array $patchedSerialization, string $path = '' ): void {
 		if (
 			array_key_exists( $field, $patchedSerialization ) && (
 				!is_array( $patchedSerialization[$field] ) ||
@@ -361,7 +444,7 @@ class PatchedLexemeValidator {
 		) {
 			throw UseCaseError::newPatchResultInvalidValue(
 				$patchedSerialization[$field],
-				"/$field"
+				"$path/$field"
 			);
 		}
 	}
