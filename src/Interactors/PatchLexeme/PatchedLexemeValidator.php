@@ -39,7 +39,17 @@ class PatchedLexemeValidator {
 		array $originalSerialization
 	): Lexeme {
 		$this->assertNoMissingMandatoryFields( $patchedSerialization );
-		$this->assertNoIllegalModification( $patchedSerialization, $originalLexeme );
+		$this->assertIdNotModified( $patchedSerialization, $originalLexeme );
+		$this->assertFieldIsList( 'senses', $patchedSerialization );
+		$this->assertFieldIsList( 'forms', $patchedSerialization );
+		$this->assertNoSubEntityIdModification( // TODO move into forms validation method
+			'/forms',
+			array_map(
+				static fn ( Form $form ) => $form->getId()->getSerialization(),
+				$originalLexeme->getForms()->toArray()
+			),
+			$patchedSerialization['forms'] ?? [],
+		);
 
 		$patchedLexeme = new Lexeme(
 			$originalLexeme->getId(),
@@ -88,7 +98,7 @@ class PatchedLexemeValidator {
 	/**
 	 * @throws UseCaseError
 	 */
-	private function assertNoIllegalModification(
+	private function assertIdNotModified(
 		array $patchedSerialization,
 		Lexeme $originalLexeme
 	): void {
@@ -98,50 +108,17 @@ class PatchedLexemeValidator {
 		) {
 			throw UseCaseError::newPatchResultModifiedReadOnlyValue( '/id' );
 		}
-
-		$this->assertNoSubEntityIdModification(
-			'forms',
-			array_map(
-				static fn ( Form $form ) => $form->getId()->getSerialization(),
-				$originalLexeme->getForms()->toArray()
-			),
-			$patchedSerialization
-		);
-
-		$this->assertNoSubEntityIdModification(
-			'senses',
-			array_map(
-				static fn ( Sense $s ) => $s->getId()->getSerialization(),
-				$originalLexeme->getSenses()->toArray()
-			),
-			$patchedSerialization
-		);
 	}
 
 	/**
 	 * @throws UseCaseError
 	 */
 	private function assertNoSubEntityIdModification(
-		string $type,
+		string $path,
 		array $originalIds,
 		array $patchedSerialization
 	): void {
-		// TODO move this later to the validator for forms and senses
-		if (
-			array_key_exists( $type, $patchedSerialization ) &&
-			!is_array( $patchedSerialization[ $type ] )
-		) {
-			throw UseCaseError::newPatchResultInvalidValue(
-				$patchedSerialization[ $type ],
-				"/$type"
-			);
-		}
-
-		$patchedIds = array_map(
-			static fn ( $patched ) => $patched[ 'id' ] ?? null,
-			$patchedSerialization[ $type ] ?? []
-		);
-
+		$patchedIds = array_map( static fn ( $patched ) => $patched[ 'id' ] ?? null, $patchedSerialization );
 		$seenIds = []; // track which IDs have been seen in the patch result to detect duplicates
 
 		foreach ( $patchedIds as $index => $id ) {
@@ -150,7 +127,7 @@ class PatchedLexemeValidator {
 				in_array( $id, $seenIds, true )
 			) ) {
 				throw UseCaseError::newPatchResultModifiedReadOnlyValue(
-					"/$type/$index/id"
+					"$path/$index/id"
 				);
 			}
 
@@ -265,7 +242,13 @@ class PatchedLexemeValidator {
 		SenseSet $originalSenses
 	): SenseSet {
 		$existingSenses = $originalSenses->toArray();
-		$existingSenses = array_combine(
+		$this->assertNoSubEntityIdModification(
+			'/senses',
+			array_map( static fn ( Sense $s ) => $s->getId()->getSerialization(), $existingSenses ),
+			$patchedSensesSerialization,
+		);
+
+		$sensesById = array_combine(
 			array_map( static fn ( Sense $sense ) => $sense->getId()->getSerialization(), $existingSenses ),
 			$existingSenses
 		);
@@ -274,7 +257,7 @@ class PatchedLexemeValidator {
 		$patchedSenses = new SenseSet();
 		foreach ( $patchedSensesSerialization as $index => $patchedSense ) {
 			$id = $patchedSense[ 'id' ] ?? null;
-			$existingSense = is_string( $id ) ? $existingSenses[ $id ] ?? null : null;
+			$existingSense = is_string( $id ) ? $sensesById[ $id ] ?? null : null;
 			$validatedSense = $this->validatePatchedSense(
 				$patchedSense,
 				"/senses/$index",
@@ -367,5 +350,19 @@ class PatchedLexemeValidator {
 		}
 
 		throw new LogicException( "Statement ID '$id' not found in patch result" );
+	}
+
+	public function assertFieldIsList( string $field, array $patchedSerialization ): void {
+		if (
+			array_key_exists( $field, $patchedSerialization ) && (
+				!is_array( $patchedSerialization[$field] ) ||
+				!array_is_list( $patchedSerialization[$field] )
+			)
+		) {
+			throw UseCaseError::newPatchResultInvalidValue(
+				$patchedSerialization[$field],
+				"/$field"
+			);
+		}
 	}
 }

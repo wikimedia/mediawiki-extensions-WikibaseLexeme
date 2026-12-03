@@ -403,6 +403,11 @@ describe( 'PATCH /entities/lexemes/{lexeme_id}', () => {
 				name: 'invalid senses type',
 				path: '/senses',
 				invalidValue: 'not an array'
+			},
+			{
+				name: 'senses not a list',
+				path: '/senses',
+				invalidValue: { 'not-a-list': { glosses: { en: 'gloss' } } }
 			}
 		].forEach( ( { name, path, invalidValue } ) => {
 			it( `responds 422 - ${ name }`, async () => {

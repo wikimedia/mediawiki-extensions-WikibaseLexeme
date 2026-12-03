@@ -759,6 +759,10 @@ class PatchedLexemeValidatorTest extends TestCase {
 			'potato',
 			UseCaseError::newPatchResultInvalidValue( 'potato', '/senses' ),
 		];
+		yield 'senses not a list' => [
+			[ 'foo' => [ 'glosses' => [ 'en' => 'hue' ] ] ],
+			UseCaseError::newPatchResultInvalidValue( [ 'foo' => [ 'glosses' => [ 'en' => 'hue' ] ] ], '/senses' ),
+		];
 		yield 'sense not an array' => [
 			[ 'potato' ],
 			UseCaseError::newPatchResultInvalidValue( 'potato', '/senses/0' ),
