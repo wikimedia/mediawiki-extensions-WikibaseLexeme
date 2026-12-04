@@ -70,13 +70,6 @@ class PatchedLexemeValidator {
 			),
 		);
 
-		$this->assertNoReadOnlyStatementModifications(
-			$patchedSerialization[ 'statements' ] ?? [],
-			$patchedLexeme->getStatements(),
-			$originalLexeme->getStatements(),
-			'/statements'
-		);
-
 		return $patchedLexeme;
 	}
 
@@ -225,7 +218,15 @@ class PatchedLexemeValidator {
 			};
 		}
 
-		return $this->statementsValidator->getValidatedStatements();
+		$patchedStatements = $this->statementsValidator->getValidatedStatements();
+		$this->assertNoReadOnlyStatementModifications(
+			$patchedStatementsSerialization,
+			$patchedStatements,
+			$originalStatements,
+			$path
+		);
+
+		return $patchedStatements;
 	}
 
 	/**
@@ -292,12 +293,6 @@ class PatchedLexemeValidator {
 			$patchedSense[ 'statements' ] ?? [],
 			$originalSense->getStatements(),
 			$originalStatementsSerialization,
-			"$path/statements"
-		);
-		$this->assertNoReadOnlyStatementModifications(
-			$patchedSense[ 'statements' ] ?? [],
-			$statements,
-			$originalSense->getStatements(),
 			"$path/statements"
 		);
 
@@ -379,13 +374,6 @@ class PatchedLexemeValidator {
 			$patchedForm[ 'statements' ] ?? [],
 			$originalForm->getStatements(),
 			$originalStatementsSerialization,
-			"$path/statements"
-		);
-
-		$this->assertNoReadOnlyStatementModifications(
-			$patchedForm[ 'statements' ] ?? [],
-			$statements,
-			$originalForm->getStatements(),
 			"$path/statements"
 		);
 
