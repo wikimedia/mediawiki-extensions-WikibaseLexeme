@@ -2,7 +2,6 @@
 
 use MediaWiki\CommentStore\CommentStore;
 use MediaWiki\Context\RequestContext;
-use MediaWiki\MainConfigNames;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Rest\ConditionalHeaderUtil;
 use MediaWiki\Rest\Reporter\ErrorReporter;
@@ -94,8 +93,6 @@ use Wikibase\Repo\Domains\Statements\Application\Validation\StatementValidator;
 use Wikibase\Repo\Domains\Statements\Domain\Services\StatementReadModelConverter;
 use Wikibase\Repo\EntityReferenceExtractors\StatementEntityReferenceExtractor;
 use Wikibase\Repo\MediaWikiLocalizedTextProvider;
-use Wikibase\Repo\RestApi\Middleware\LagInfoProvider;
-use Wikibase\Repo\RestApi\Middleware\MaxLagMiddleware;
 use Wikibase\Repo\RestApi\Middleware\PreconditionMiddlewareFactory;
 use Wikibase\Repo\RestApi\Middleware\UnexpectedErrorHandlerMiddleware;
 use Wikibase\Repo\Store\Store;
@@ -544,16 +541,6 @@ return call_user_func( static function () {
 		},
 		'WikibaseLexeme.ErrorReporter' => static function ( MediaWikiServices $services ): ErrorReporter {
 			return new MWErrorReporter();
-		},
-		'WikibaseLexeme.MaxLagMiddleware' => static function ( MediaWikiServices $services ): MaxLagMiddleware {
-			return new MaxLagMiddleware(
-				new LagInfoProvider(
-					$services->getDBLoadBalancer(),
-					$services->getJobQueueGroup(),
-					$services->getHookContainer(),
-					$services->getMainConfig()->get( MainConfigNames::JobQueueIncludeInMaxLagFactor ),
-				),
-			);
 		},
 		'WikibaseLexeme.PreconditionMiddlewareFactory' => static function (
 			MediaWikiServices $services

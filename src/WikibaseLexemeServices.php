@@ -20,7 +20,6 @@ use Wikibase\Lexeme\Presentation\RestSerialization\SenseSerializer;
 use Wikibase\Lib\ContentLanguages;
 use Wikibase\Lib\Store\ItemOrderProvider;
 use Wikibase\Repo\Api\EntitySearchHelper;
-use Wikibase\Repo\RestApi\Middleware\MaxLagMiddleware;
 use Wikibase\Repo\RestApi\Middleware\PreconditionMiddlewareFactory;
 use Wikibase\Repo\RestApi\Middleware\UnexpectedErrorHandlerMiddleware;
 
@@ -149,11 +148,6 @@ class WikibaseLexemeServices {
 	): UnexpectedErrorHandlerMiddleware {
 		return ( $services ?: MediaWikiServices::getInstance() )
 			->get( 'WikibaseLexeme.UnexpectedErrorHandlerMiddleware' );
-	}
-
-	public static function getMaxLagMiddleware( ?ContainerInterface $services = null ): MaxLagMiddleware {
-		return ( $services ?: MediaWikiServices::getInstance() )
-			->get( 'WikibaseLexeme.MaxLagMiddleware' );
 	}
 
 	public static function getPreconditionMiddlewareFactory(
