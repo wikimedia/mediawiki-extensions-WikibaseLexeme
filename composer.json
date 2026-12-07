@@ -14,7 +14,7 @@
 		"irc": "irc://irc.libera.chat/wikidata"
 	},
 	"require": {
-		"serialization/serialization": "~3.2|~4.0",
+		"serialization/serialization": "~4.0",
 		"wikimedia/assert": "^0.5.0",
 		"wmde/php-vuejs-templating": "^2.0.0"
 	},
