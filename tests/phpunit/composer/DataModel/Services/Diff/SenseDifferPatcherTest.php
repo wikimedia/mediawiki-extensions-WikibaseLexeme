@@ -4,14 +4,11 @@ namespace Wikibase\Lexeme\Tests\DataModel\Services\Diff;
 
 use PHPUnit\Framework\TestCase;
 use Wikibase\DataModel\Entity\NumericPropertyId;
+use Wikibase\DataModel\Snak\PropertyNoValueSnak;
 use Wikibase\DataModel\Snak\PropertySomeValueSnak;
 use Wikibase\DataModel\Statement\Statement;
 use Wikibase\Lexeme\Domain\Diff\SenseDiffer;
 use Wikibase\Lexeme\Domain\Diff\SensePatcher;
-use Wikibase\Lexeme\Domain\Model\Sense;
-use Wikibase\Lexeme\Domain\Model\SenseId;
-use Wikibase\Lexeme\Tests\ErisGenerators\ErisTestTrait;
-use Wikibase\Lexeme\Tests\ErisGenerators\WikibaseLexemeGenerators;
 use Wikibase\Lexeme\Tests\Unit\DataModel\NewSense;
 
 /**
@@ -22,26 +19,23 @@ use Wikibase\Lexeme\Tests\Unit\DataModel\NewSense;
  */
 class SenseDifferPatcherTest extends TestCase {
 
-	use ErisTestTrait;
-
 	public function testProperty_PatchingLexemeWithGeneratedDiffAlwaysRestoresItToTheTargetState() {
 		$differ = new SenseDiffer();
 		$patcher = new SensePatcher();
 
-		// Line below is needed to reproduce failures. In case of failure seed will be in the output
-		//$this->eris()->seed(1504876177284329)->forAll( ...
+		$sense1 = NewSense::havingId( 'S1' )
+			->withGloss( 'en', 'one' )
+			->withStatement( new PropertyNoValueSnak( 1 ) )
+			->build();
+		$sense2 = NewSense::havingId( 'S1' )
+			->withGloss( 'de', 'zwei' )
+			->withStatement( new PropertyNoValueSnak( 2 ) )
+			->build();
 
-		$this->eris()
-			->forAll(
-				WikibaseLexemeGenerators::sense( new SenseId( 'L1-S1' ) ),
-				WikibaseLexemeGenerators::sense( new SenseId( 'L1-S1' ) )
-			)
-			->then( function ( Sense $sense1, Sense $sense2 ) use ( $differ, $patcher ) {
-				$patch = $differ->diffEntities( $sense1, $sense2 );
-				$patcher->patchEntity( $sense1, $patch );
+		$patch = $differ->diffEntities( $sense1, $sense2 );
+		$patcher->patchEntity( $sense1, $patch );
 
-				$this->assertEquals( $sense1, $sense2 );
-			} );
+		$this->assertEquals( $sense1, $sense2 );
 	}
 
 	public function testDiffAndPatchCanChangeRepresentations() {

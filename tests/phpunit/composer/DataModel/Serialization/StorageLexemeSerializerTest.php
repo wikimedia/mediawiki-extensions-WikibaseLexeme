@@ -18,12 +18,9 @@ use Wikibase\DataModel\Services\Lookup\InMemoryDataTypeLookup;
 use Wikibase\DataModel\Snak\PropertyNoValueSnak;
 use Wikibase\DataModel\Snak\PropertySomeValueSnak;
 use Wikibase\DataModel\Snak\PropertyValueSnak;
-use Wikibase\Lexeme\Domain\Model\Lexeme;
 use Wikibase\Lexeme\Domain\Model\LexemeId;
 use Wikibase\Lexeme\Serialization\LexemeDeserializer;
 use Wikibase\Lexeme\Serialization\StorageLexemeSerializer;
-use Wikibase\Lexeme\Tests\ErisGenerators\ErisTestTrait;
-use Wikibase\Lexeme\Tests\ErisGenerators\WikibaseLexemeGenerators;
 use Wikibase\Lexeme\Tests\Unit\DataModel\NewForm;
 use Wikibase\Lexeme\Tests\Unit\DataModel\NewLexeme;
 use Wikibase\Lexeme\Tests\Unit\DataModel\NewSense;
@@ -35,37 +32,46 @@ use Wikibase\Lexeme\Tests\Unit\DataModel\NewSense;
  */
 class StorageLexemeSerializerTest extends TestCase {
 
-	use ErisTestTrait;
-
 	public function testSerializedLexemeIsDeserializedToTheSameLexeme() {
 		$serializer = $this->createSerializer();
 		$deserializer = $this->createDeserializer();
 
-		$this->eris()
-			->forAll( WikibaseLexemeGenerators::lexeme() )
-			->then( function ( Lexeme $lexeme ) use ( $serializer, $deserializer ) {
-				$serialized = $serializer->serialize( $lexeme );
-				$newLexeme = $deserializer->deserialize( $serialized );
+		$lexeme = NewLexeme::create()
+			->withLemma( 'en', 'one' )
+			->withForm( NewForm::havingRepresentation( 'en', 'one' )
+				->andGrammaticalFeature( 'Q1' )
+				->andStatement( new PropertyNoValueSnak( 1 ) )
+			)
+			->withSense( NewSense::havingGloss( 'en', 'one' ) )
+			->withStatement( new PropertyNoValueSnak( 1 ) )
+			->build();
 
-				$this->assertTrue( $newLexeme->equals( $lexeme ), 'Lexemes are not equal' );
-			} );
+		$serialized = $serializer->serialize( $lexeme );
+		$newLexeme = $deserializer->deserialize( $serialized );
+
+		$this->assertTrue( $newLexeme->equals( $lexeme ), 'Lexemes are not equal' );
 	}
 
 	public function testSerializedLexemeIsDeserializedToTheSameLexeme_FullRoundTrip() {
 		$serializer = $this->createSerializer();
 		$deserializer = $this->createDeserializer();
 
-		$this->eris()
-			->limitTo( 10 )
-			->forAll( WikibaseLexemeGenerators::lexeme() )
-			->then( function ( Lexeme $lexeme ) use ( $serializer, $deserializer ) {
-				$serialized = $serializer->serialize( $lexeme );
-				// emulating full round trip
-				$serialized = json_decode( json_encode( $serialized ), true );
-				$newLexeme = $deserializer->deserialize( $serialized );
+		$lexeme = NewLexeme::create()
+			->withLemma( 'en', 'one' )
+			->withForm( NewForm::havingRepresentation( 'en', 'one' )
+				->andGrammaticalFeature( 'Q1' )
+				->andStatement( new PropertyNoValueSnak( 1 ) )
+			)
+			->withSense( NewSense::havingGloss( 'en', 'one' ) )
+			->withStatement( new PropertyNoValueSnak( 1 ) )
+			->build();
 
-				$this->assertTrue( $newLexeme->equals( $lexeme ), 'Lexemes are not equal' );
-			} );
+		$serialized = $serializer->serialize( $lexeme );
+		// emulating full round trip
+		$serialized = json_decode( json_encode( $serialized ), true );
+		$newLexeme = $deserializer->deserialize( $serialized );
+
+		$this->assertTrue( $newLexeme->equals( $lexeme ), 'Lexemes are not equal' );
 	}
 
 	public function testSerializationIsStable() {

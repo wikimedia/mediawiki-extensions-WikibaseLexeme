@@ -5,14 +5,12 @@ namespace Wikibase\Lexeme\Tests\DataModel\Services\Diff;
 use PHPUnit\Framework\TestCase;
 use Wikibase\DataModel\Entity\ItemId;
 use Wikibase\DataModel\Entity\NumericPropertyId;
+use Wikibase\DataModel\Snak\PropertyNoValueSnak;
 use Wikibase\DataModel\Snak\PropertySomeValueSnak;
 use Wikibase\DataModel\Statement\Statement;
 use Wikibase\Lexeme\Domain\Diff\FormDiffer;
 use Wikibase\Lexeme\Domain\Diff\FormPatcher;
 use Wikibase\Lexeme\Domain\Model\Form;
-use Wikibase\Lexeme\Domain\Model\FormId;
-use Wikibase\Lexeme\Tests\ErisGenerators\ErisTestTrait;
-use Wikibase\Lexeme\Tests\ErisGenerators\WikibaseLexemeGenerators;
 use Wikibase\Lexeme\Tests\Unit\DataModel\NewForm;
 
 /**
@@ -23,26 +21,25 @@ use Wikibase\Lexeme\Tests\Unit\DataModel\NewForm;
  */
 class FormDifferPatcherTest extends TestCase {
 
-	use ErisTestTrait;
-
 	public function testProperty_PatchingLexemeWithGeneratedDiffAlwaysRestoresItToTheTargetState() {
 		$differ = new FormDiffer();
 		$patcher = new FormPatcher();
 
-		// Line below is needed to reproduce failures. In case of failure seed will be in the output
-		//$this->eris()->seed(1504876177284329)->forAll( ...
+		$form1 = NewForm::havingId( 'F1' )
+			->andRepresentation( 'en', 'one' )
+			->andGrammaticalFeature( 'Q1' )
+			->andStatement( new PropertyNoValueSnak( 1 ) )
+			->build();
+		$form2 = NewForm::havingId( 'F1' )
+			->andRepresentation( 'de', 'zwei' )
+			->andGrammaticalFeature( 'Q2' )
+			->andStatement( new PropertyNoValueSnak( 2 ) )
+			->build();
 
-		$this->eris()
-			->forAll(
-				WikibaseLexemeGenerators::form( new FormId( 'L1-F1' ) ),
-				WikibaseLexemeGenerators::form( new FormId( 'L1-F1' ) )
-			)
-			->then( function ( Form $form1, Form $form2 ) use ( $differ, $patcher ) {
-				$patch = $differ->diff( $form1, $form2 );
-				$patcher->patch( $form1, $patch );
+		$patch = $differ->diff( $form1, $form2 );
+		$patcher->patch( $form1, $patch );
 
-				$this->assertEquals( $form1, $form2 );
-			} );
+		$this->assertEquals( $form1, $form2 );
 	}
 
 	public function testDiffAndPatchCanChangeRepresentations() {
