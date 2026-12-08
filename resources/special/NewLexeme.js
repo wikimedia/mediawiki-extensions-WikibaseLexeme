@@ -1,5 +1,6 @@
 ( function () {
-	var init = require( './new-lexeme-dist/SpecialNewLexeme.cjs.js' );
+	var init = require( './new-lexeme-dist/SpecialNewLexeme.cjs.js' ).default;
+	var captcha = require( 'wikibase.captcha' );
 	var settings = require( './settings.json' );
 	var languageNames = require( './languageNames.json' );
 
@@ -31,6 +32,10 @@
 			maxLemmaLength: settings.maxLemmaLength,
 			availableSearchProfiles: settings.availableSearchProfiles
 		},
-		mw
+		mw,
+		{
+			withCaptcha: captcha.withCaptcha,
+			privacyPolicyHtml: mw.config.get( 'wbHCaptchaPrivacyPolicyHtml' ) || ''
+		}
 	);
 }() );
