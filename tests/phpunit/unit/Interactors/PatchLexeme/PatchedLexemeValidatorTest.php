@@ -557,6 +557,7 @@ class PatchedLexemeValidatorTest extends TestCase {
 			new TermList( [ new Term( 'en', 'color' ) ] ),
 			new ItemId( 'Q1' ),
 			new ItemId( 'Q2' ),
+			nextSenseId: 3,
 			senses: new SenseSet( [
 				new Sense(
 					new SenseId( 'L1-S1' ),
@@ -565,7 +566,6 @@ class PatchedLexemeValidatorTest extends TestCase {
 				),
 				$untouchedSense,
 			] ),
-			nextSenseId: 3,
 		);
 		$originalSenseStatements = [ 'P1' => [ [ 'id' => 'L1-S1$kept' ] ] ];
 		$patchedSenseStatements = [
@@ -668,6 +668,128 @@ class PatchedLexemeValidatorTest extends TestCase {
 		$this->assertEquals( new StatementList( $lexemeStatement ), $patchedLexeme->getStatements() );
 	}
 
+	public function testGivenNewSenses_addsSensesWithNextSenseIds(): void {
+		$existingSense = new Sense(
+			new SenseId( 'L1-S1' ),
+			new TermList( [ new Term( 'en', 'a visual property' ) ] )
+		);
+
+		$originalLexeme = self::newOriginalLexeme();
+		$originalLexeme->addOrUpdateSense( $existingSense );
+
+		$existingSenseSerialization = [
+			'id' => 'L1-S1',
+			'glosses' => [ 'en' => 'a visual property' ],
+			'statements' => [],
+		];
+		$originalSerialization = [ ...self::newSerialization(), 'senses' => [ $existingSenseSerialization ] ];
+
+		$newSense1 = [ 'glosses' => [ 'en' => 'hue' ] ];
+		$newSense2 = [ 'glosses' => [ 'en' => 'some 3rd sense' ] ];
+		$patchedLexeme = $this->newValidator()->validateAndDeserialize(
+			[
+				...$originalSerialization,
+				'senses' => [ $existingSenseSerialization, $newSense1, $newSense2 ],
+			],
+			$originalLexeme,
+			$originalSerialization,
+		);
+
+		$expectedSenseIds = [
+			new SenseId( 'L1-S1' ),
+			new SenseId( 'L1-S5' ),
+			new SenseId( 'L1-S6' ),
+		];
+		$this->assertEquals(
+			$expectedSenseIds,
+			array_map(
+				static fn ( Sense $s ) => $s->getId()->getSerialization(),
+				$patchedLexeme->getSenses()->toArray(),
+			),
+		);
+		$this->assertEquals( $existingSense, $patchedLexeme->getSense( $expectedSenseIds[0] ) );
+
+		$addedSense1 = $patchedLexeme->getSense( $expectedSenseIds[1] );
+		$this->assertSame( $newSense1['glosses'], $addedSense1->getGlosses()->toTextArray() );
+		$addedSense2 = $patchedLexeme->getSense( $expectedSenseIds[2] );
+		$this->assertSame( $newSense2['glosses'], $addedSense2->getGlosses()->toTextArray() );
+
+		$this->assertSame( 7, $patchedLexeme->getNextSenseId() );
+	}
+
+	public function testGivenReplacesSense_usesNewSenseId(): void {
+		$existingSense = new Sense(
+			new SenseId( 'L1-S1' ),
+			new TermList( [ new Term( 'en', 'a visual property' ) ] )
+		);
+
+		$originalLexeme = self::newOriginalLexeme();
+		$originalLexeme->addOrUpdateSense( $existingSense );
+
+		$originalSerialization = [
+			...self::newSerialization(),
+			'senses' => [ [
+				'id' => 'L1-S1',
+				'glosses' => [ 'en' => 'a visual property' ],
+				'statements' => [],
+			] ],
+		];
+
+		$patchedLexeme = $this->newValidator()->validateAndDeserialize(
+			[ ...$originalSerialization, 'senses' => [ [ 'glosses' => [ 'en' => 'hue' ] ] ] ],
+			$originalLexeme,
+			$originalSerialization,
+		);
+
+		$senses = $patchedLexeme->getSenses()->toArray();
+		$this->assertCount( 1, $senses );
+		$this->assertSame( 'L1-S5', $senses[0]->getId()->getSerialization() );
+		$this->assertEquals( 6, $patchedLexeme->getNextSenseId() );
+	}
+
+	public function testGivenAddedSense_ignoresSenseStatementId(): void {
+		$senseStatement = new Statement( new PropertyNoValueSnak( new NumericPropertyId( 'P1' ) ) );
+		$statementsValidator = $this->createStub( StatementsValidator::class );
+		$statementsValidator->method( 'getValidatedStatements' )->willReturnOnConsecutiveCalls(
+			new StatementList(),
+			new StatementList( $senseStatement )
+		);
+
+		$patchedLexeme = $this->newValidator( statementsValidator: $statementsValidator )->validateAndDeserialize(
+			[
+				'lemmas' => [ 'en' => 'colour' ],
+				'lexical_category' => 'Q1',
+				'language' => 'Q2',
+				'senses' => [
+					[
+						'glosses' => [ 'en' => 'hue' ],
+						'statements' => [ 'P1' => [ 'id' => 'L1-S1$s' ] ],
+					],
+				],
+			],
+			new Lexeme(
+				new LexemeId( 'L1' ),
+				new TermList( [ new Term( 'en', 'color' ) ] ),
+				new ItemId( 'Q1' ),
+				new ItemId( 'Q2' )
+			),
+			[
+				'id' => 'L1',
+				'lemmas' => [ 'en' => 'colour' ],
+				'lexical_category' => 'Q1',
+				'language' => 'Q2',
+				'statements' => [],
+			],
+
+		);
+
+		$this->assertEquals( new TermList( [ new Term( 'en', 'colour' ) ] ), $patchedLexeme->getLemmas() );
+		$this->assertEquals(
+			new StatementList( $senseStatement ),
+			$patchedLexeme->getSense( new SenseId( 'L1-S1' ) )->getStatements()
+		);
+	}
+
 	public function testGivenSenseRemovedFromPatchResult_removesSense(): void {
 		$keptSense = NewSense::havingId( 'S1' )
 			->withGloss( 'en', 'hue' )
@@ -723,19 +845,6 @@ class PatchedLexemeValidatorTest extends TestCase {
 
 		$this->assertTrue( $patchedLexeme->getSenses()->isEmpty() );
 		$this->assertSame( 2, $patchedLexeme->getNextSenseId() );
-	}
-
-	public function testGivenSenseWithoutKnownId_validatesButDoesNotAddIt(): void {
-		$originalLexeme = self::newOriginalLexeme();
-
-		$patchedLexeme = $this->newValidator()->validateAndDeserialize(
-			[ ...self::newSerialization(), 'senses' => [ [ 'glosses' => [ 'en' => 'hue' ] ] ] ],
-			$originalLexeme,
-			self::newSerialization()
-		);
-
-		$this->assertTrue( $patchedLexeme->getSenses()->isEmpty() );
-		$this->assertSame( 5, $patchedLexeme->getNextSenseId() );
 	}
 
 	/**
@@ -796,12 +905,12 @@ class PatchedLexemeValidatorTest extends TestCase {
 	public function testGivenSenseStatementsValidationError_throwsWithSensePath(): void {
 		$statementsValidator = $this->createStub( StatementsValidator::class );
 		$statementsValidator->method( 'getValidatedStatements' )->willReturn( new StatementList() );
-		$statementsValidator->method( 'validateModifiedStatements' )->willReturnCallback(
-			static fn ( $originalSerialization, $originalStatements, $serialization, $path ) =>
+		$statementsValidator->method( 'validateNewStatements' )->willReturnCallback(
+			static fn ( $serialization, $path ) =>
 				$path === '/senses/0/statements' ?
 					new ValidationError( StatementValidator::CODE_PROPERTY_NOT_FOUND, [
-						StatementValidator::CONTEXT_PATH => "$path/P999/0/property/id",
-						StatementValidator::CONTEXT_VALUE => 'P999',
+						StatementValidator::CONTEXT_PATH => "$path/P9999/0/property/id",
+						StatementValidator::CONTEXT_VALUE => 'P9999',
 					] ) :
 					null
 		);
@@ -810,7 +919,7 @@ class PatchedLexemeValidatorTest extends TestCase {
 			$this->newValidator( statementsValidator: $statementsValidator )->validateAndDeserialize(
 				[
 					...self::newSerialization(),
-					'senses' => [ [ 'glosses' => [ 'en' => 'hue' ], 'statements' => [ 'P999' => [ [] ] ] ] ],
+					'senses' => [ [ 'glosses' => [ 'en' => 'hue' ], 'statements' => [ 'P9999' => [ [] ] ] ] ],
 				],
 				self::newOriginalLexeme(),
 				self::newSerialization()
@@ -819,8 +928,8 @@ class PatchedLexemeValidatorTest extends TestCase {
 		} catch ( UseCaseError $e ) {
 			$this->assertEquals(
 				UseCaseError::newPatchResultReferencedResourceNotFound(
-					'/senses/0/statements/P999/0/property/id',
-					'P999'
+					'/senses/0/statements/P9999/0/property/id',
+					'P9999'
 				),
 				$e
 			);
@@ -855,6 +964,7 @@ class PatchedLexemeValidatorTest extends TestCase {
 					new ItemId( 'Q1' ),
 					new ItemId( 'Q2' ),
 					new StatementList( new Statement( new PropertyNoValueSnak( $p1 ), guid: 'L1$lexeme-statement' ) ),
+					nextSenseId: 2,
 					senses: new SenseSet( [
 						new Sense(
 							new SenseId( 'L1-S1' ),
@@ -862,7 +972,6 @@ class PatchedLexemeValidatorTest extends TestCase {
 							new StatementList( new Statement( new PropertyNoValueSnak( $p1 ), guid: 'L1-S1$original' ) )
 						),
 					] ),
-					nextSenseId: 2,
 				),
 				[
 					'statements' => [ 'P1' => [ [ 'id' => 'L1$lexeme-statement' ] ] ],
@@ -922,12 +1031,6 @@ class PatchedLexemeValidatorTest extends TestCase {
 				new Statement( new PropertyNoValueSnak( new NumericPropertyId( 'P2' ) ), guid: 'L1-S1$original' )
 			),
 			'/senses/0/statements/P2/0/property/id',
-		];
-
-		yield 'existing sense statement id on a new sense' => [
-			[ [ 'glosses' => [ 'en' => 'tint' ], 'statements' => [ 'P1' => [ [ 'id' => 'L1-S1$original' ] ] ] ] ],
-			new StatementList( $original ),
-			'/senses/0/statements/P1/0/id',
 		];
 	}
 

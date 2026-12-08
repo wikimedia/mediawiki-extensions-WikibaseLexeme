@@ -183,6 +183,68 @@ describe( 'PATCH /entities/lexemes/{lexeme_id}', () => {
 		}
 	} );
 
+	it( 'can add a new sense', async () => {
+		const createResponse = await newCreateLexemeRequestBuilder( {
+			lemmas: { en: `test-lemma-${ utils.uniq() }` },
+			lexical_category: itemId,
+			language: itemId,
+			senses: [ { glosses: { en: 'original sense gloss' } } ]
+		} ).makeRequest();
+		const lexemeWithSensesId = createResponse.body.id;
+
+		const response = await newPatchLexemeRequestBuilder( lexemeWithSensesId, [
+			{ op: 'add', path: '/senses/1', value: { glosses: { en: 'new sense gloss' } } }
+		] ).makeRequest();
+
+		expect( response ).to.have.status( 200 );
+		const getResponse = await newGetLexemeRequestBuilder( lexemeWithSensesId ).makeRequest();
+		for ( const { body } of [ response, getResponse ] ) {
+			const [ existingSense, newSense ] = body.senses;
+			assert.isDefined( newSense );
+			assert.strictEqual( existingSense.id, `${ lexemeWithSensesId }-S1` );
+			assert.deepStrictEqual( existingSense.glosses, { en: 'original sense gloss' } );
+			assert.strictEqual( newSense.id, `${ lexemeWithSensesId }-S2` );
+			assert.deepStrictEqual( newSense.glosses, { en: 'new sense gloss' } );
+		}
+	} );
+
+	it( 'strips statement ID from a newly added sense', async () => {
+		const createResponse = await newCreateLexemeRequestBuilder( {
+			lemmas: { en: `test-lemma-${ utils.uniq() }` },
+			lexical_category: itemId,
+			language: itemId
+		} ).makeRequest();
+		const lexemeWithSensesId = createResponse.body.id;
+
+		const response = await newPatchLexemeRequestBuilder( lexemeWithSensesId, [
+			{
+				op: 'add',
+				path: '/senses/0',
+				value: {
+					glosses: { en: 'new sense gloss' },
+					statements: {
+						[ stringPropertyId ]: [ {
+							id: 'L1-S1$some-statement-id',
+							property: { id: stringPropertyId },
+							value: { type: 'value', content: 'newly added sense statement value' }
+						} ]
+					}
+				}
+			}
+		] ).makeRequest();
+
+		expect( response ).to.have.status( 200 );
+		const getResponse = await newGetLexemeRequestBuilder( lexemeWithSensesId ).makeRequest();
+		for ( const { body } of [ response, getResponse ] ) {
+			const newSenseStatement = body.senses[ 0 ].statements[ stringPropertyId ][ 0 ];
+			assert.isTrue( newSenseStatement.id.startsWith( response.body.id + '-S1$' ) );
+			assert.deepStrictEqual(
+				newSenseStatement.value,
+				{ type: 'value', content: 'newly added sense statement value' }
+			);
+		}
+	} );
+
 	it( 'can remove a sense', async () => {
 		const createResponse = await newCreateLexemeRequestBuilder( {
 			lemmas: { en: `test-lemma-${ utils.uniq() }` },
