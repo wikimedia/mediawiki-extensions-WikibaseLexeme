@@ -20,7 +20,6 @@
 	},
 	"require-dev": {
 		"davidrjonas/composer-lock-diff": "^1.4",
-		"giorgiosironi/eris": "^0.14.0",
 		"mediawiki/mediawiki-codesniffer": "52.0.2",
 		"mediawiki/mediawiki-phan-config": "0.20.0",
 		"mediawiki/minus-x": "2.0.1",

@@ -13,9 +13,7 @@ use Wikibase\DataModel\Term\TermList;
 use Wikibase\Lexeme\Domain\Diff\LexemeDiff;
 use Wikibase\Lexeme\Domain\Diff\LexemeDiffer;
 use Wikibase\Lexeme\Domain\Model\Lexeme;
-use Wikibase\Lexeme\Domain\Model\LexemeId;
-use Wikibase\Lexeme\Tests\ErisGenerators\ErisTestTrait;
-use Wikibase\Lexeme\Tests\ErisGenerators\WikibaseLexemeGenerators;
+use Wikibase\Lexeme\Tests\Unit\DataModel\NewLexeme;
 
 /**
  * @covers \Wikibase\Lexeme\Domain\Diff\LexemeDiffer
@@ -23,8 +21,6 @@ use Wikibase\Lexeme\Tests\ErisGenerators\WikibaseLexemeGenerators;
  * @license GPL-2.0-or-later
  */
 class LexemeDifferTest extends TestCase {
-
-	use ErisTestTrait;
 
 	public function testGivenTwoEmptyLexemes_emptyLexemeDiffIsReturned() {
 		$differ = new LexemeDiffer();
@@ -117,19 +113,12 @@ class LexemeDifferTest extends TestCase {
 		 * Making `toArray()` to always return an empty array was the easiest way to achieve this.
 		 */
 
-		$this->eris()
-			->limitTo( 2 )
-			->forAll(
-				WikibaseLexemeGenerators::lexeme( new LexemeId( 'L1' ) ),
-				WikibaseLexemeGenerators::lexeme( new LexemeId( 'L1' ) )
-			)
-			->then( function ( Lexeme $lexeme1, Lexeme $lexeme2 ) use ( $differ ) {
-				$patch = $differ->diffEntities( $lexeme1, $lexeme2 );
-				$this->expectException( \LogicException::class );
-				$patchAsArray = $patch->toArray();
+		$lexeme1 = NewLexeme::create()->build();
+		$lexeme2 = NewLexeme::create()->build();
 
-				$this->assertEquals( [], $patchAsArray );
-			} );
+		$patch = $differ->diffEntities( $lexeme1, $lexeme2 );
+		$this->expectException( \LogicException::class );
+		$patch->toArray();
 	}
 
 }

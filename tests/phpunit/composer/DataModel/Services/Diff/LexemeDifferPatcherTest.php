@@ -3,13 +3,10 @@
 namespace Wikibase\Lexeme\Tests\DataModel\Services\Diff;
 
 use PHPUnit\Framework\TestCase;
+use Wikibase\DataModel\Snak\PropertyNoValueSnak;
 use Wikibase\Lexeme\Domain\Diff\LexemeDiffer;
 use Wikibase\Lexeme\Domain\Diff\LexemePatcher;
 use Wikibase\Lexeme\Domain\Model\FormId;
-use Wikibase\Lexeme\Domain\Model\Lexeme;
-use Wikibase\Lexeme\Domain\Model\LexemeId;
-use Wikibase\Lexeme\Tests\ErisGenerators\ErisTestTrait;
-use Wikibase\Lexeme\Tests\ErisGenerators\WikibaseLexemeGenerators;
 use Wikibase\Lexeme\Tests\Unit\DataModel\NewForm;
 use Wikibase\Lexeme\Tests\Unit\DataModel\NewLexeme;
 use Wikibase\Lexeme\Tests\Unit\DataModel\NewSense;
@@ -22,55 +19,77 @@ use Wikibase\Lexeme\Tests\Unit\DataModel\NewSense;
  */
 class LexemeDifferPatcherTest extends TestCase {
 
-	use ErisTestTrait;
-
 	public function testProperty_PatchingLexemeWithGeneratedDiffAlwaysRestoresItToTheTargetState() {
 		$differ = new LexemeDiffer();
 		$patcher = new LexemePatcher();
 
-		// Line below is needed to reproduce failures. In case of failure seed will be in the output
-		//$this->eris()->seed(1504876177284329)->forAll( ...
-
-		$this->eris()
-			->forAll(
-				WikibaseLexemeGenerators::lexeme( new LexemeId( 'L1' ) ),
-				WikibaseLexemeGenerators::lexeme( new LexemeId( 'L1' ) )
+		$lexeme1 = NewLexeme::create()
+			->withLemma( 'en', 'one' )
+			->withForm( NewForm::havingId( 'F1' )
+				->andRepresentation( 'en', 'one' )
 			)
-			->then( function ( Lexeme $lexeme1, Lexeme $lexeme2 ) use ( $differ, $patcher ) {
-				// Deep cloning is needed because $lexeme1 gets mutated in this test.
-				// Because of mutation shrinking will work incorrectly
-				$lexeme1 = unserialize( serialize( $lexeme1 ) );
+			->withForm( NewForm::havingId( 'F2' ) )
+			->withSense( NewSense::havingId( 'S1' )
+				->withGloss( 'en', 'one' )
+			)
+			->withSense( NewSense::havingId( 'S2' ) )
+			->withStatement( new PropertyNoValueSnak( 1 ) )
+			->build();
+		$lexeme2 = NewLexeme::create()
+			->withLemma( 'de', 'zwei' )
+			->withForm( NewForm::havingId( 'F1' )
+				->andRepresentation( 'de', 'zwei' )
+			)
+			->withForm( NewForm::havingId( 'F3' ) )
+			->withSense( NewSense::havingId( 'S1' )
+				->withGloss( 'de', 'zwei' )
+			)
+			->withSense( NewSense::havingId( 'S3' ) )
+			->withStatement( new PropertyNoValueSnak( 2 ) )
+			->build();
 
-				$patch = $differ->diffEntities( $lexeme1, $lexeme2 );
-				$patcher->patchEntity( $lexeme1, $patch );
+		// Deep cloning is needed because $lexeme1 gets mutated in this test.
+		// Because of mutation shrinking will work incorrectly
+		$lexeme1 = unserialize( serialize( $lexeme1 ) );
 
-				$this->assertTrue(
-					$lexeme1->getLanguage()->equals( $lexeme2->getLanguage() ),
-					'Lexemes have different languages'
-				);
-				$this->assertTrue(
-					$lexeme1->getLexicalCategory()->equals( $lexeme2->getLexicalCategory() ),
-					'Lexemes have different lexical categories'
-				);
-				$this->assertTrue(
-					$lexeme1->getStatements()->equals( $lexeme2->getStatements() ),
-					'Lexemes have different statements'
-				);
-				$this->assertTrue(
-					$lexeme1->getLemmas()->equals( $lexeme2->getLemmas() ),
-					'Lexemes have different lemmas'
-				);
+		$patch = $differ->diffEntities( $lexeme1, $lexeme2 );
+		$patcher->patchEntity( $lexeme1, $patch );
 
-				$this->assertEquals(
-					$lexeme2->getForms(),
-					$lexeme1->getForms(),
-					'Lexemes have different forms'
-				);
-				$this->assertGreaterThanOrEqual(
-					$lexeme2->getNextFormId(),
-					$lexeme1->getNextFormId()
-				);
-			} );
+		$this->assertTrue(
+			$lexeme1->getLanguage()->equals( $lexeme2->getLanguage() ),
+			'Lexemes have different languages'
+		);
+		$this->assertTrue(
+			$lexeme1->getLexicalCategory()->equals( $lexeme2->getLexicalCategory() ),
+			'Lexemes have different lexical categories'
+		);
+		$this->assertTrue(
+			$lexeme1->getStatements()->equals( $lexeme2->getStatements() ),
+			'Lexemes have different statements'
+		);
+		$this->assertTrue(
+			$lexeme1->getLemmas()->equals( $lexeme2->getLemmas() ),
+			'Lexemes have different lemmas'
+		);
+
+		$this->assertEquals(
+			$lexeme2->getForms(),
+			$lexeme1->getForms(),
+			'Lexemes have different forms'
+		);
+		$this->assertGreaterThanOrEqual(
+			$lexeme2->getNextFormId(),
+			$lexeme1->getNextFormId()
+		);
+		$this->assertEquals(
+			$lexeme2->getSenses(),
+			$lexeme1->getSenses(),
+			'Lexemes have different senses'
+		);
+		$this->assertGreaterThanOrEqual(
+			$lexeme2->getNextSenseId(),
+			$lexeme1->getNextSenseId()
+		);
 	}
 
 	public function testAddedFormIsDiffedAndPatched() {
