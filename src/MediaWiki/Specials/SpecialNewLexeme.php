@@ -246,6 +246,14 @@ class SpecialNewLexeme extends SpecialPage {
 			return;
 		}
 
+		$hCaptchaMessage = $this->msg( 'hcaptcha-privacy-policy' );
+		if ( $hCaptchaMessage->exists() ) {
+			$output->addJsConfigVars(
+				'wbHCaptchaPrivacyPolicyHtml',
+				$hCaptchaMessage->parse()
+			);
+		}
+
 		$output->addJsConfigVars(
 			'LexemeLanguageCodePropertyId',
 			$config->get( 'LexemeLanguageCodePropertyId' )

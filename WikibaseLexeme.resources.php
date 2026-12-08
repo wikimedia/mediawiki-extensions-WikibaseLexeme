@@ -291,6 +291,7 @@ return call_user_func( static function () {
 				'vuex',
 				'@wikimedia/codex',
 				'mediawiki.user',
+				'wikibase.captcha',
 			],
 			"messages" => [
 				"wikibaselexeme-newlexeme-lemma",
