@@ -57,11 +57,6 @@ class PatchedLexemeValidator {
 				'/statements'
 			),
 			nextFormId: $originalLexeme->getNextFormId(),
-			forms: $this->validateForms(
-				$patchedSerialization[ 'forms' ] ?? [],
-				$originalSerialization[ 'forms' ] ?? [],
-				$originalLexeme->getForms()
-			),
 			nextSenseId: $originalLexeme->getNextSenseId(),
 		);
 
@@ -70,6 +65,12 @@ class PatchedLexemeValidator {
 			$originalSerialization[ 'senses' ] ?? [],
 			$originalLexeme,
 			$patchedLexeme
+		);
+		$this->applyPatchedForms(
+			$patchedSerialization['forms'] ?? [],
+			$originalSerialization['forms'] ?? [],
+			$originalLexeme->getForms(),
+			$patchedLexeme,
 		);
 
 		return $patchedLexeme;
@@ -368,45 +369,39 @@ class PatchedLexemeValidator {
 	}
 
 	/**
-	 * Forms without the ID of an existing form are validated but not added yet.
-	 *
 	 * @throws UseCaseError
 	 */
-	private function validateForms(
+	private function applyPatchedForms(
 		array $patchedFormsSerialization,
 		array $originalFormsSerialization,
-		FormSet $originalForms
-	): FormSet {
+		FormSet $originalForms,
+		Lexeme $lexemeToBePatched,
+	): void {
 		$existingForms = $originalForms->toArray();
 		$this->assertNoSubEntityIdModification(
 			'/forms',
 			array_map( static fn ( Form $form ) => $form->getId()->getSerialization(), $existingForms ),
 			$patchedFormsSerialization,
 		);
-
 		$formsById = array_combine(
 			array_map( static fn ( Form $form ) => $form->getId()->getSerialization(), $existingForms ),
 			$existingForms
 		);
-
 		$originalFormStatementsSerialization = array_column( $originalFormsSerialization, 'statements', 'id' );
 
-		$patchedForms = new FormSet();
 		foreach ( $patchedFormsSerialization as $index => $patchedForm ) {
 			$id = $patchedForm[ 'id' ] ?? null;
-			$existingForm = is_string( $id ) ? $formsById[ $id ] ?? null : null;
-			$validatedForm = $this->validatePatchedForm(
-				$patchedForm,
-				"/forms/$index",
-				$existingForm ?? new BlankForm(),
-				$existingForm ? $originalFormStatementsSerialization[ $id ] ?? [] : []
+			$lexemeToBePatched->addOrUpdateForm(
+				is_string( $id ) && isset( $formsById[ $id ] )
+					? $this->validatePatchedForm(
+						$patchedForm,
+						"/forms/$index",
+						$formsById[ $id ],
+						$originalFormStatementsSerialization[ $id ],
+					)
+					: $this->validateAddedForm( "/forms/$index", $patchedForm ),
 			);
-
-			if ( $existingForm ) {
-				$patchedForms->add( $validatedForm );
-			}
 		}
-		return $patchedForms;
 	}
 
 	/**
@@ -418,34 +413,66 @@ class PatchedLexemeValidator {
 		Form $originalForm,
 		array $originalStatementsSerialization
 	): Form {
+		$this->assertRequiredFormFieldsArePresent( $path, $patchedForm );
+
+		return new Form(
+			$originalForm->getId(),
+			$this->validateTerms( $patchedForm[ 'representations' ], "$path/representations" ),
+			$this->validateGrammaticalFeatures( $path, $patchedForm ),
+			$this->validateStatements(
+				$patchedForm[ 'statements' ] ?? [],
+				$originalForm->getStatements(),
+				$originalStatementsSerialization,
+				"$path/statements",
+			)
+		);
+	}
+
+	/**
+	 * @throws UseCaseError
+	 */
+	private function validateAddedForm( string $path, mixed $formSerialization ): BlankForm {
+		$this->assertRequiredFormFieldsArePresent( $path, $formSerialization );
+		$newForm = new BlankForm();
+		$newForm->setRepresentations(
+			$this->validateTerms( $formSerialization['representations'], "$path/representations" ),
+		);
+		$newForm->setGrammaticalFeatures( $this->validateGrammaticalFeatures( $path, $formSerialization ) );
+		$statements = $this->validateNewSubEntityStatements(
+			$formSerialization['statements'] ?? [],
+			"$path/statements",
+		);
+		foreach ( $statements as $statement ) {
+			$newForm->getStatements()->addStatement( $statement );
+		}
+
+		return $newForm;
+	}
+
+	/**
+	 * @throws UseCaseError
+	 */
+	private function assertRequiredFormFieldsArePresent( string $path, mixed $patchedForm ): void {
 		if ( !is_array( $patchedForm ) ) {
 			throw UseCaseError::newPatchResultInvalidValue( $patchedForm, $path );
 		}
 		if ( !array_key_exists( 'representations', $patchedForm ) ) {
 			throw UseCaseError::newMissingFieldInPatchResult( $path, 'representations' );
 		}
+	}
 
-		$representations = $this->validateTerms( $patchedForm[ 'representations' ], "$path/representations" );
-
+	/**
+	 * @throws UseCaseError
+	 */
+	private function validateGrammaticalFeatures( string $path, array $patchedForm ): array {
 		$patchedForm[ 'grammatical_features' ] ??= [];
 		$this->assertFieldIsList( 'grammatical_features', $patchedForm, $path );
 
-		$grammaticalFeatures = [];
-		foreach ( $patchedForm[ 'grammatical_features' ] as $index => $itemIdSerialization ) {
-			$grammaticalFeatures[] = $this->validateItemId(
-				$itemIdSerialization,
-				"$path/grammatical_features/$index"
-			);
-		}
-
-		$statements = $this->validateStatements(
-			$patchedForm[ 'statements' ] ?? [],
-			$originalForm->getStatements(),
-			$originalStatementsSerialization,
-			"$path/statements"
+		return array_map(
+			fn ( $id, $index ) => $this->validateItemId( $id, "$path/grammatical_features/$index" ),
+			$patchedForm[ 'grammatical_features' ],
+			array_keys( $patchedForm[ 'grammatical_features' ] ),
 		);
-
-		return new Form( $originalForm->getId(), $representations, $grammaticalFeatures, $statements );
 	}
 
 	/**

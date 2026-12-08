@@ -316,6 +316,71 @@ describe( 'PATCH /entities/lexemes/{lexeme_id}', () => {
 		}
 	} );
 
+	it( 'can add a new form', async () => {
+		const createResponse = await newCreateLexemeRequestBuilder( {
+			lemmas: { en: `test-lemma-${ utils.uniq() }` },
+			lexical_category: itemId,
+			language: itemId,
+			forms: [ { representations: { en: 'original representation' }, grammatical_features: [ itemId ] } ]
+		} ).makeRequest();
+		const lexemeWithFormsId = createResponse.body.id;
+
+		const response = await newPatchLexemeRequestBuilder( lexemeWithFormsId, [
+			{
+				op: 'add',
+				path: '/forms/1',
+				value: { representations: { en: 'new representation' }, grammatical_features: [ itemId ] }
+			}
+		] ).makeRequest();
+
+		expect( response ).to.have.status( 200 );
+		const [ existingForm, newForm ] = response.body.forms;
+		assert.isDefined( newForm );
+		assert.strictEqual( existingForm.id, `${ lexemeWithFormsId }-F1` );
+		assert.deepStrictEqual( existingForm.representations, { en: 'original representation' } );
+		assert.strictEqual( newForm.id, `${ lexemeWithFormsId }-F2` );
+		assert.deepStrictEqual( newForm.representations, { en: 'new representation' } );
+		assert.deepStrictEqual( newForm.grammatical_features, [ itemId ] );
+	} );
+
+	it( 'strips statement ID from a newly added form', async () => {
+		const createResponse = await newCreateLexemeRequestBuilder( {
+			lemmas: { en: `test-lemma-${ utils.uniq() }` },
+			lexical_category: itemId,
+			language: itemId
+		} ).makeRequest();
+		const lexemeWithFormsId = createResponse.body.id;
+		const providedStatementId = `${ lexemeWithFormsId }-F1$AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE`;
+
+		const response = await newPatchLexemeRequestBuilder( lexemeWithFormsId, [
+			{
+				op: 'add',
+				path: '/forms/0',
+				value: {
+					representations: { en: 'new representation' },
+					grammatical_features: [],
+					statements: {
+						[ stringPropertyId ]: [ {
+							id: providedStatementId,
+							property: { id: stringPropertyId },
+							value: { type: 'value', content: 'newly added form statement value' }
+						} ]
+					}
+				}
+			}
+		] ).makeRequest();
+
+		expect( response ).to.have.status( 200 );
+		const newForm = response.body.forms[ 0 ];
+		const statement = newForm.statements[ stringPropertyId ][ 0 ];
+		assert.notStrictEqual( statement.id, providedStatementId );
+		assert.strictEqual( statement.id.split( '$' )[ 0 ], newForm.id );
+		assert.deepStrictEqual(
+			statement.value,
+			{ type: 'value', content: 'newly added form statement value' }
+		);
+	} );
+
 	it( 'can remove a form', async () => {
 		const createResponse = await newCreateLexemeRequestBuilder( {
 			lemmas: { en: `test-lemma-${ utils.uniq() }` },

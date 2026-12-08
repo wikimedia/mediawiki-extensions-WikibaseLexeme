@@ -1242,18 +1242,121 @@ class PatchedLexemeValidatorTest extends TestCase {
 		$this->assertSame( 7, $patchedLexeme->getNextFormId() );
 	}
 
-	public function testGivenFormWithoutKnownId_validatesButDoesNotAddIt(): void {
+	public function testGivenNewForms_addsFormsWithNextFormIds(): void {
+		$existingForm = new Form(
+			new FormId( 'L1-F1' ),
+			new TermList( [ new Term( 'en', 'color' ) ] ),
+			[],
+		);
+		$originalLexeme = self::newOriginalLexeme();
+		$originalLexeme->addOrUpdateForm( $existingForm );
+
+		$existingFormSerialization = [
+			'id' => 'L1-F1',
+			'representations' => [ 'en' => 'color' ],
+			'grammatical_features' => [],
+			'statements' => [],
+		];
+		$originalSerialization = [ ...self::newSerialization(), 'forms' => [ $existingFormSerialization ] ];
+
+		$newForm1 = [
+			'representations' => [ 'en' => 'colour', 'en-gb' => 'colour' ],
+			'grammatical_features' => [ 'Q1' ],
+		];
+		$newForm2 = [ 'representations' => [ 'en' => 'colours' ] ];
 		$patchedLexeme = $this->newValidator()->validateAndDeserialize(
-			[ ...self::newSerialization(), 'forms' => [ [
-				'representations' => [ 'en' => 'colour' ],
-				'grammatical_features' => [ 'Q1' ],
-			] ] ],
-			self::newOriginalLexeme(),
-			self::newSerialization()
+			[
+				...$originalSerialization,
+				'forms' => [ $newForm1, $existingFormSerialization, $newForm2 ],
+			],
+			$originalLexeme,
+			$originalSerialization,
 		);
 
-		$this->assertTrue( $patchedLexeme->getForms()->isEmpty() );
-		$this->assertSame( 7, $patchedLexeme->getNextFormId() );
+		$expectedFormIds = [
+			new FormId( 'L1-F1' ),
+			new FormId( 'L1-F7' ),
+			new FormId( 'L1-F8' ),
+		];
+		$this->assertEquals(
+			$expectedFormIds,
+			array_map(
+				static fn ( Form $f ) => $f->getId()->getSerialization(),
+				$patchedLexeme->getForms()->toArray(),
+			),
+		);
+		$this->assertEquals( $existingForm, $patchedLexeme->getForm( $expectedFormIds[0] ) );
+
+		$addedForm1 = $patchedLexeme->getForm( $expectedFormIds[1] );
+		$this->assertSame( $newForm1['representations'], $addedForm1->getRepresentations()->toTextArray() );
+		$this->assertEquals( $newForm1['grammatical_features'], $addedForm1->getGrammaticalFeatures() );
+
+		$addedForm2 = $patchedLexeme->getForm( $expectedFormIds[2] );
+		$this->assertSame( $newForm2['representations'], $addedForm2->getRepresentations()->toTextArray() );
+		$this->assertSame( [], $addedForm2->getGrammaticalFeatures() );
+
+		$this->assertSame( 9, $patchedLexeme->getNextFormId() );
+	}
+
+	public function testGivenNewFormReplacingRemovedForm_doesNotReuseRemovedFormId(): void {
+		$originalLexeme = self::newOriginalLexeme();
+		$originalLexeme->addOrUpdateForm( new Form(
+			new FormId( 'L1-F6' ),
+			new TermList( [ new Term( 'en', 'color' ) ] ),
+			[],
+		) );
+		$originalSerialization = [
+			...self::newSerialization(),
+			'forms' => [ [
+				'id' => 'L1-F6',
+				'representations' => [ 'en' => 'color' ],
+				'grammatical_features' => [],
+				'statements' => [],
+			] ],
+		];
+
+		$patchedLexeme = $this->newValidator()->validateAndDeserialize(
+			[ ...$originalSerialization, 'forms' => [ [ 'representations' => [ 'en' => 'colour' ] ] ] ],
+			$originalLexeme,
+			$originalSerialization,
+		);
+
+		$forms = $patchedLexeme->getForms()->toArray();
+		$this->assertCount( 1, $forms );
+		$this->assertSame( 'L1-F7', $forms[0]->getId()->getSerialization() );
+		$this->assertSame( 8, $patchedLexeme->getNextFormId() );
+	}
+
+	public function testGivenNewFormWithStatements_addsFormWithValidatedStatements(): void {
+		$newFormStatement = new Statement( new PropertySomeValueSnak( new NumericPropertyId( 'P2' ) ) );
+		$patchedFormStatements = [ 'P2' => [ [ 'property' => [ 'id' => 'P2' ] ] ] ];
+
+		$statementsValidator = $this->createMock( StatementsValidator::class );
+		$statementsValidator->expects( $this->once() )
+			->method( 'validateModifiedStatements' )
+			->with( $this->anything(), $this->anything(), $this->anything(), '/statements' )
+			->willReturn( null );
+		$statementsValidator->expects( $this->once() )
+			->method( 'validateNewStatements' )
+			->with( $patchedFormStatements, '/forms/0/statements' )
+			->willReturn( null );
+		$statementsValidator->method( 'getValidatedStatements' )->willReturnOnConsecutiveCalls(
+			new StatementList(),
+			new StatementList( $newFormStatement ),
+		);
+
+		$patchedLexeme = $this->newValidator( statementsValidator: $statementsValidator )->validateAndDeserialize(
+			[ ...self::newSerialization(), 'forms' => [ [
+				'representations' => [ 'en' => 'colour' ],
+				'statements' => $patchedFormStatements,
+			] ] ],
+			self::newOriginalLexeme(),
+			self::newSerialization(),
+		);
+
+		$forms = $patchedLexeme->getForms()->toArray();
+		$this->assertCount( 1, $forms );
+		$this->assertEquals( new StatementList( $newFormStatement ), $forms[0]->getStatements() );
 	}
 
 	/**
@@ -1324,8 +1427,8 @@ class PatchedLexemeValidatorTest extends TestCase {
 	public function testGivenFormStatementsValidationError_throwsWithFormPath(): void {
 		$statementsValidator = $this->createStub( StatementsValidator::class );
 		$statementsValidator->method( 'getValidatedStatements' )->willReturn( new StatementList() );
-		$statementsValidator->method( 'validateModifiedStatements' )->willReturnCallback(
-			static fn ( $originalSerialization, $originalStatements, $patchedSerialization, $path ) =>
+		$statementsValidator->method( 'validateNewStatements' )->willReturnCallback(
+			static fn ( $patchedSerialization, $path ) =>
 				$path === '/forms/0/statements' ?
 					new ValidationError( StatementValidator::CODE_PROPERTY_NOT_FOUND, [
 						StatementValidator::CONTEXT_PATH => "$path/P999/0/property/id",
@@ -1451,17 +1554,6 @@ class PatchedLexemeValidatorTest extends TestCase {
 				new Statement( new PropertyNoValueSnak( new NumericPropertyId( 'P2' ) ), guid: 'L1-F1$original' )
 			),
 			'/forms/0/statements/P2/0/property/id',
-		];
-
-		yield 'existing form statement id on a new form' => [
-			[ [
-				'representations' => [ 'en' => 'colors' ],
-				'statements' => [
-					'P1' => [ [ 'id' => 'L1-F1$original' ] ],
-				],
-			] ],
-			new StatementList( $original ),
-			'/forms/0/statements/P1/0/id',
 		];
 	}
 
