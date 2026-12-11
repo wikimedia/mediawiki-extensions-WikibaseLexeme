@@ -22,10 +22,12 @@ use Wikibase\Lexeme\Interactors\MergeLexemes\MergeLexemesInteractor;
 use Wikibase\Lexeme\MediaWiki\Specials\SpecialMergeLexemes;
 use Wikibase\Lexeme\Tests\Unit\DataModel\NewLexeme;
 use Wikibase\Lexeme\WikibaseLexemeServices;
+use Wikibase\Lib\Store\EntityNamespaceLookup;
 use Wikibase\Lib\Store\EntityStore;
 use Wikibase\Lib\Store\EntityTitleLookup;
 use Wikibase\Repo\AnonymousEditWarningBuilder;
 use Wikibase\Repo\Localizer\ExceptionLocalizer;
+use Wikibase\Repo\View\CaptchaFormFieldsService;
 use Wikibase\Repo\WikibaseRepo;
 
 /**
@@ -49,6 +51,8 @@ class SpecialMergeLexemesTest extends SpecialPageTestBase {
 	/** @var EntityStore */
 	private $entityStore;
 
+	private EntityNamespaceLookup $entityNamespaceLookup;
+
 	/** @var \Wikibase\Lexeme\Interactors\MergeLexemes\MergeLexemesInteractor */
 	private $mergeInteractor;
 
@@ -62,6 +66,8 @@ class SpecialMergeLexemesTest extends SpecialPageTestBase {
 	private $permissionManager;
 	private AnonymousEditWarningBuilder $anonymousEditWarningBuilder;
 
+	private CaptchaFormFieldsService $captchaFormFieldsService;
+
 	protected function setUp(): void {
 		parent::setUp();
 		$this->setUserLang( 'qqx' );
@@ -70,10 +76,12 @@ class SpecialMergeLexemesTest extends SpecialPageTestBase {
 
 		$this->mergeInteractor = $this->createMock( MergeLexemesInteractor::class );
 		$this->entityStore = WikibaseRepo::getEntityStore();
+		$this->entityNamespaceLookup = WikibaseRepo::getEntityNamespaceLookup( $mwServices );
 		$this->titleLookup = WikibaseRepo::getEntityTitleLookup( $mwServices );
 		$this->exceptionLocalizer = $this->createMock( ExceptionLocalizer::class );
 		$this->permissionManager = $mwServices->getPermissionManager();
 		$this->anonymousEditWarningBuilder = WikibaseRepo::getAnonymousEditWarningBuilder();
+		$this->captchaFormFieldsService = WikibaseRepo::getCaptchaFormFieldsService( $mwServices );
 	}
 
 	public function testSpecialMergeLexemesContainsInputFields() {
@@ -294,15 +302,17 @@ class SpecialMergeLexemesTest extends SpecialPageTestBase {
 			self::TAGS,
 			$this->mergeInteractor,
 			WikibaseRepo::getTokenCheckInteractor( $this->getServiceContainer() ),
+			$this->entityNamespaceLookup,
 			$this->titleLookup,
 			$this->exceptionLocalizer,
 			$this->permissionManager,
-			$this->anonymousEditWarningBuilder
+			$this->anonymousEditWarningBuilder,
+			$this->captchaFormFieldsService
 		);
 	}
 
 	private function assertShowsErrorWithMessage( string $output, string $string ): void {
-		$this->assertStringContainsString( "<p class=\"error\">$string</p>", $output );
+		$this->assertStringContainsString( ">$string<", $output );
 	}
 
 	/**

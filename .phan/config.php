@@ -18,6 +18,7 @@ $cfg['file_list'] = array_merge(
 $cfg['directory_list'] = array_merge(
 	$cfg['directory_list'],
 	[
+		'../../extensions/ConfirmEdit/',
 		'../../extensions/Wikibase/client',
 		'../../extensions/Wikibase/data-access',
 		'../../extensions/Wikibase/lib',
@@ -30,6 +31,7 @@ $cfg['directory_list'] = array_merge(
 $cfg['exclude_analysis_directory_list'] = array_merge(
 	$cfg['exclude_analysis_directory_list'],
 	[
+		'../../extensions/ConfirmEdit/',
 		'../../extensions/Wikibase/client',
 		'../../extensions/Wikibase/data-access',
 		'../../extensions/Wikibase/lib',

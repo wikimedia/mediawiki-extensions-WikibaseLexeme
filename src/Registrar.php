@@ -142,6 +142,8 @@ class Registrar {
 			'services' => [
 				'PermissionManager',
 				'WikibaseRepo.AnonymousEditWarningBuilder',
+				'WikibaseRepo.CaptchaFormFieldsService',
+				'WikibaseRepo.EntityNamespaceLookup',
 				'WikibaseRepo.EntityTitleLookup',
 				'WikibaseRepo.ExceptionLocalizer',
 				'WikibaseRepo.Settings',

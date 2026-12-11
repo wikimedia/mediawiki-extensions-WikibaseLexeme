@@ -240,6 +240,12 @@ return call_user_func( static function () {
 			],
 		],
 
+		"wikibase.lexeme.special.mergeLexemes.styles" => $moduleTemplate + [
+			"styles" => [
+				'special.mergeLexemes.less',
+			],
+		],
+
 		"wikibase.lexeme.special.NewLexeme" => $moduleTemplate + [
 			"packageFiles" => [
 				'special/NewLexeme.js',

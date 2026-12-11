@@ -224,7 +224,7 @@ class MergeLexemesInteractor {
 		if ( !$status->isOK() ) {
 			$wikiText = $this->formatterFactory->getStatusFormatter( $context )
 				->getWikiText( $status );
-			throw new LexemeSaveFailedException( $wikiText );
+			throw new LexemeSaveFailedException( $wikiText, 0, null, $status );
 		}
 
 		return $status;
