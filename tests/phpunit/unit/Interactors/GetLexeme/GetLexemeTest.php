@@ -4,17 +4,17 @@ declare( strict_types = 1 );
 
 namespace Wikibase\Lexeme\Tests\Unit\Interactors\GetLexeme;
 
+use Exception;
 use MediaWikiUnitTestCase;
 use Wikibase\DataModel\Entity\ItemId;
 use Wikibase\Lexeme\Domain\Model\LexemeId;
 use Wikibase\Lexeme\Domain\Model\ReadModel\Forms;
-use Wikibase\Lexeme\Domain\Model\ReadModel\LatestLexemeRevisionMetadataResult;
 use Wikibase\Lexeme\Domain\Model\ReadModel\Lemma;
 use Wikibase\Lexeme\Domain\Model\ReadModel\Lemmas;
 use Wikibase\Lexeme\Domain\Model\ReadModel\Lexeme;
 use Wikibase\Lexeme\Domain\Model\ReadModel\Senses;
 use Wikibase\Lexeme\Domain\Services\LexemeRetriever;
-use Wikibase\Lexeme\Domain\Services\LexemeRevisionMetadataRetriever;
+use Wikibase\Lexeme\Interactors\GetLatestLexemeRevisionMetadata;
 use Wikibase\Lexeme\Interactors\GetLexeme\GetLexeme;
 use Wikibase\Lexeme\Interactors\GetLexeme\GetLexemeRequest;
 use Wikibase\Lexeme\Interactors\GetLexeme\GetLexemeValidator;
@@ -53,13 +53,15 @@ class GetLexemeTest extends MediaWikiUnitTestCase {
 			->with( $lexemeId )
 			->willReturn( $expectedLexeme );
 
-		$metadataRetriever = $this->createStub( LexemeRevisionMetadataRetriever::class );
-		$metadataRetriever->method( 'getLatestRevisionMetadata' )
-			->willReturn( LatestLexemeRevisionMetadataResult::concreteRevision( $revisionId, $lastModifiedTimestamp ) );
+		$getLatestRevisionMetadata = $this->createMock( GetLatestLexemeRevisionMetadata::class );
+		$getLatestRevisionMetadata->expects( $this->once() )
+			->method( 'execute' )
+			->with( $lexemeId )
+			->willReturn( [ $revisionId, $lastModifiedTimestamp ] );
 
 		$response = ( new GetLexeme(
 			$lexemeRetriever,
-			$metadataRetriever,
+			$getLatestRevisionMetadata,
 			new GetLexemeValidator( new LexemeIdValidator() )
 		) )->execute( new GetLexemeRequest( "$lexemeId" ) );
 
@@ -68,38 +70,21 @@ class GetLexemeTest extends MediaWikiUnitTestCase {
 		$this->assertSame( $lastModifiedTimestamp, $response->lastModified );
 	}
 
-	public function testGivenLexemeIsRedirect_executeThrowsLexemeRedirect(): void {
-		$redirectTarget = new LexemeId( 'L456' );
-
-		$lexemeRetriever = $this->createMock( LexemeRetriever::class );
-		$lexemeRetriever->expects( $this->never() )
-			->method( 'getLexeme' );
-
-		$metadataRetriever = $this->createStub( LexemeRevisionMetadataRetriever::class );
-		$metadataRetriever->method( 'getLatestRevisionMetadata' )
-			->willReturn( LatestLexemeRevisionMetadataResult::redirect( $redirectTarget ) );
-
-		try {
-			( new GetLexeme( $lexemeRetriever, $metadataRetriever, new GetLexemeValidator( new LexemeIdValidator() ) ) )
-				->execute( new GetLexemeRequest( 'L123' ) );
-			$this->fail( 'Expected LexemeRedirect to be thrown' );
-		} catch ( LexemeRedirect $e ) {
-			$this->assertSame( $redirectTarget, $e->redirectTarget );
-		}
-	}
-
 	public function testGivenInvalidLexemeId_executeThrowsUseCaseError(): void {
 		$lexemeRetriever = $this->createMock( LexemeRetriever::class );
 		$lexemeRetriever->expects( $this->never() )
 			->method( 'getLexeme' );
 
-		$metadataRetriever = $this->createMock( LexemeRevisionMetadataRetriever::class );
-		$metadataRetriever->expects( $this->never() )
-			->method( 'getLatestRevisionMetadata' );
+		$getLatestRevisionMetadata = $this->createMock( GetLatestLexemeRevisionMetadata::class );
+		$getLatestRevisionMetadata->expects( $this->never() )
+			->method( 'execute' );
 
 		try {
-			( new GetLexeme( $lexemeRetriever, $metadataRetriever, new GetLexemeValidator( new LexemeIdValidator() ) ) )
-				->execute( new GetLexemeRequest( 'not-a-lexeme-id' ) );
+			( new GetLexeme(
+				$lexemeRetriever,
+				$getLatestRevisionMetadata,
+				new GetLexemeValidator( new LexemeIdValidator() )
+			) )->execute( new GetLexemeRequest( 'not-a-lexeme-id' ) );
 			$this->fail( 'Expected UseCaseError to be thrown' );
 		} catch ( UseCaseError $e ) {
 			$this->assertSame( UseCaseError::INVALID_PATH_PARAMETER, $e->errorCode );
@@ -108,24 +93,33 @@ class GetLexemeTest extends MediaWikiUnitTestCase {
 		}
 	}
 
-	public function testGivenLexemeNotFound_executeThrowsUseCaseError(): void {
+	/**
+	 * @dataProvider notFoundOrRedirectProvider
+	 */
+	public function testGivenLexemeNotFoundOrRedirect_throws( Exception $expectedException ): void {
 		$lexemeRetriever = $this->createMock( LexemeRetriever::class );
 		$lexemeRetriever->expects( $this->never() )
 			->method( 'getLexeme' );
 
-		$metadataRetriever = $this->createStub( LexemeRevisionMetadataRetriever::class );
-		$metadataRetriever->method( 'getLatestRevisionMetadata' )
-			->willReturn( LatestLexemeRevisionMetadataResult::lexemeNotFound() );
+		$getLatestRevisionMetadata = $this->createStub( GetLatestLexemeRevisionMetadata::class );
+		$getLatestRevisionMetadata->method( 'execute' )
+			->willThrowException( $expectedException );
 
 		try {
-			( new GetLexeme( $lexemeRetriever, $metadataRetriever, new GetLexemeValidator( new LexemeIdValidator() ) ) )
-				->execute( new GetLexemeRequest( 'L123' ) );
-			$this->fail( 'Expected UseCaseError to be thrown' );
-		} catch ( UseCaseError $e ) {
-			$this->assertEquals( UseCaseError::RESOURCE_NOT_FOUND, $e->errorCode );
-			$this->assertEquals( 'The requested resource does not exist', $e->errorMessage );
-			$this->assertEquals( [ UseCaseError::CONTEXT_RESOURCE_TYPE => 'lexeme' ], $e->context );
+			( new GetLexeme(
+				$lexemeRetriever,
+				$getLatestRevisionMetadata,
+				new GetLexemeValidator( new LexemeIdValidator() )
+			) )->execute( new GetLexemeRequest( 'L123' ) );
+			$this->fail( 'Expected exception to be thrown' );
+		} catch ( UseCaseError | LexemeRedirect $e ) {
+			$this->assertSame( $expectedException, $e );
 		}
+	}
+
+	public static function notFoundOrRedirectProvider(): iterable {
+		yield 'lexeme not found' => [ UseCaseError::newResourceNotFound( 'lexeme' ) ];
+		yield 'lexeme redirected' => [ new LexemeRedirect( new LexemeId( 'L456' ) ) ];
 	}
 
 }

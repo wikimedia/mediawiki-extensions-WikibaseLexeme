@@ -271,10 +271,17 @@ return call_user_func( static function () {
 					WikibaseRepo::getEntityRevisionLookup( $services ),
 					$services->get( 'WikibaseLexeme.LexemeReadModelConverter' ),
 				),
-				new EntityRevisionLookupLexemeRevisionMetadataRetriever(
-					WikibaseRepo::getEntityRevisionLookup()
-				),
+				$services->get( 'WikibaseLexeme.GetLatestLexemeRevisionMetadata' ),
 				new GetLexemeValidator( new LexemeIdValidator() ),
+			);
+		},
+		'WikibaseLexeme.GetLatestLexemeRevisionMetadata' => static function (
+			MediaWikiServices $services
+		): GetLatestLexemeRevisionMetadata {
+			return new GetLatestLexemeRevisionMetadata(
+				new EntityRevisionLookupLexemeRevisionMetadataRetriever(
+					WikibaseRepo::getEntityRevisionLookup( $services )
+				)
 			);
 		},
 		'WikibaseLexeme.CreateLexeme' => static function ( MediaWikiServices $services ): CreateLexeme {
@@ -455,11 +462,7 @@ return call_user_func( static function () {
 			);
 
 			return new PatchLexeme(
-				new GetLatestLexemeRevisionMetadata(
-					new EntityRevisionLookupLexemeRevisionMetadataRetriever(
-						WikibaseRepo::getEntityRevisionLookup( $services )
-					)
-				),
+				$services->get( 'WikibaseLexeme.GetLatestLexemeRevisionMetadata' ),
 				$lexemeRetriever,
 				$services->get( 'WikibaseLexeme.LexemeSerializer' ),
 				new JsonDiffLexemeJsonPatcher(),
