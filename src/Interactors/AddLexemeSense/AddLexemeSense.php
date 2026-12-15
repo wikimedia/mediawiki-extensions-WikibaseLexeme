@@ -5,10 +5,10 @@ namespace Wikibase\Lexeme\Interactors\AddLexemeSense;
 use Wikibase\Lexeme\Domain\Model\AddSenseEditSummary;
 use Wikibase\Lexeme\Domain\Model\EditMetadata;
 use Wikibase\Lexeme\Domain\Model\User;
-use Wikibase\Lexeme\Domain\Services\LexemeRevisionMetadataRetriever;
 use Wikibase\Lexeme\Domain\Services\LexemeUpdater;
 use Wikibase\Lexeme\Domain\Services\LexemeWriteModelRetriever;
 use Wikibase\Lexeme\Interactors\AssertUserIsAuthorized;
+use Wikibase\Lexeme\Interactors\GetLatestLexemeRevisionMetadata;
 use Wikibase\Lexeme\Interactors\GetLexeme\LexemeRedirect;
 use Wikibase\Lexeme\Interactors\UpdateExceptionHandler;
 use Wikibase\Lexeme\Interactors\UseCaseError;
@@ -24,7 +24,7 @@ class AddLexemeSense {
 		private LexemeWriteModelRetriever $lexemeRetriever,
 		private LexemeUpdater $lexemeUpdater,
 		private AddLexemeSenseValidator $validator,
-		private LexemeRevisionMetadataRetriever $metadataRetriever,
+		private GetLatestLexemeRevisionMetadata $getLatestRevisionMetadata,
 		private AssertUserIsAuthorized $assertUserIsAuthorized,
 	) {
 	}
@@ -38,15 +38,7 @@ class AddLexemeSense {
 		$lexemeId = $this->validator->getValidatedLexemeId();
 		$sense = $this->validator->getValidatedSense();
 
-		$metadata = $this->metadataRetriever->getLatestRevisionMetadata( $lexemeId );
-
-		if ( !$metadata->lexemeExists() ) {
-			throw UseCaseError::newResourceNotFound( 'lexeme' );
-		}
-		if ( $metadata->isRedirect() ) {
-			throw new LexemeRedirect( $metadata->getRedirectTarget() );
-		}
-
+		$this->getLatestRevisionMetadata->assertLexemeExists( $lexemeId );
 		$this->assertUserIsAuthorized->checkEditPermissions(
 			$request->username === null ? User::newAnonymous() : User::withUsername( $request->username ),
 			$lexemeId,

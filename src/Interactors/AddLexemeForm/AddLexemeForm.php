@@ -5,10 +5,10 @@ namespace Wikibase\Lexeme\Interactors\AddLexemeForm;
 use Wikibase\Lexeme\Domain\Model\AddFormEditSummary;
 use Wikibase\Lexeme\Domain\Model\EditMetadata;
 use Wikibase\Lexeme\Domain\Model\User;
-use Wikibase\Lexeme\Domain\Services\LexemeRevisionMetadataRetriever;
 use Wikibase\Lexeme\Domain\Services\LexemeUpdater;
 use Wikibase\Lexeme\Domain\Services\LexemeWriteModelRetriever;
 use Wikibase\Lexeme\Interactors\AssertUserIsAuthorized;
+use Wikibase\Lexeme\Interactors\GetLatestLexemeRevisionMetadata;
 use Wikibase\Lexeme\Interactors\GetLexeme\LexemeRedirect;
 use Wikibase\Lexeme\Interactors\UpdateExceptionHandler;
 use Wikibase\Lexeme\Interactors\UseCaseError;
@@ -24,7 +24,7 @@ class AddLexemeForm {
 		private LexemeWriteModelRetriever $lexemeRetriever,
 		private LexemeUpdater $lexemeUpdater,
 		private AddLexemeFormValidator $validator,
-		private LexemeRevisionMetadataRetriever $metadataRetriever,
+		private GetLatestLexemeRevisionMetadata $getLatestRevisionMetadata,
 		private AssertUserIsAuthorized $assertUserIsAuthorized,
 	) {
 	}
@@ -37,14 +37,8 @@ class AddLexemeForm {
 		$this->validator->validateAndDeserialize( $request );
 		$lexemeId = $this->validator->getValidatedLexemeId();
 		$form = $this->validator->getValidatedForm();
-		$metadata = $this->metadataRetriever->getLatestRevisionMetadata( $lexemeId );
 
-		if ( !$metadata->lexemeExists() ) {
-			throw UseCaseError::newResourceNotFound( 'lexeme' );
-		}
-		if ( $metadata->isRedirect() ) {
-			throw new LexemeRedirect( $metadata->getRedirectTarget() );
-		}
+		$this->getLatestRevisionMetadata->assertLexemeExists( $lexemeId );
 		$this->assertUserIsAuthorized->checkEditPermissions(
 			$request->username === null ? User::newAnonymous() : User::withUsername( $request->username ),
 			$lexemeId

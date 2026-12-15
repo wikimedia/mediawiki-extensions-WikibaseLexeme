@@ -378,9 +378,7 @@ return call_user_func( static function () {
 						CommentStore::COMMENT_CHARACTER_LIMIT,
 					),
 				),
-				new EntityRevisionLookupLexemeRevisionMetadataRetriever(
-					WikibaseRepo::getEntityRevisionLookup( $services )
-				),
+				$services->get( 'WikibaseLexeme.GetLatestLexemeRevisionMetadata' ),
 				new AssertUserIsAuthorized(
 					new WikibaseEntityPermissionChecker(
 						WikibaseRepo::getEntityPermissionChecker( $services ),
@@ -412,9 +410,7 @@ return call_user_func( static function () {
 					),
 
 				),
-				new EntityRevisionLookupLexemeRevisionMetadataRetriever(
-					WikibaseRepo::getEntityRevisionLookup( $services )
-				),
+				$services->get( 'WikibaseLexeme.GetLatestLexemeRevisionMetadata' ),
 				new AssertUserIsAuthorized(
 					new WikibaseEntityPermissionChecker(
 						WikibaseRepo::getEntityPermissionChecker( $services ),
@@ -444,9 +440,7 @@ return call_user_func( static function () {
 						CommentStore::COMMENT_CHARACTER_LIMIT,
 					),
 				),
-				new EntityRevisionLookupLexemeRevisionMetadataRetriever(
-					WikibaseRepo::getEntityRevisionLookup( $services )
-				),
+				$services->get( 'WikibaseLexeme.GetLatestLexemeRevisionMetadata' ),
 				new AssertUserIsAuthorized(
 					new WikibaseEntityPermissionChecker(
 						WikibaseRepo::getEntityPermissionChecker( $services ),

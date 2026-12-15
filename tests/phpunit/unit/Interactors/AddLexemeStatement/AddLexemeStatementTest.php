@@ -20,18 +20,17 @@ use Wikibase\Lexeme\Domain\Model\Exceptions\TempAccountCreationLimitReached;
 use Wikibase\Lexeme\Domain\Model\Lexeme as LexemeWriteModel;
 use Wikibase\Lexeme\Domain\Model\LexemeId;
 use Wikibase\Lexeme\Domain\Model\ReadModel\Forms;
-use Wikibase\Lexeme\Domain\Model\ReadModel\LatestLexemeRevisionMetadataResult;
 use Wikibase\Lexeme\Domain\Model\ReadModel\Lemmas;
 use Wikibase\Lexeme\Domain\Model\ReadModel\Lexeme;
 use Wikibase\Lexeme\Domain\Model\ReadModel\LexemeRevision;
 use Wikibase\Lexeme\Domain\Model\ReadModel\Senses;
-use Wikibase\Lexeme\Domain\Services\LexemeRevisionMetadataRetriever;
 use Wikibase\Lexeme\Domain\Services\LexemeUpdater;
 use Wikibase\Lexeme\Domain\Services\LexemeWriteModelRetriever;
 use Wikibase\Lexeme\Interactors\AddLexemeStatement\AddLexemeStatement;
 use Wikibase\Lexeme\Interactors\AddLexemeStatement\AddLexemeStatementRequest;
 use Wikibase\Lexeme\Interactors\AddLexemeStatement\AddLexemeStatementValidator;
 use Wikibase\Lexeme\Interactors\AssertUserIsAuthorized;
+use Wikibase\Lexeme\Interactors\GetLatestLexemeRevisionMetadata;
 use Wikibase\Lexeme\Interactors\GetLexeme\LexemeRedirect;
 use Wikibase\Lexeme\Interactors\UseCaseError;
 use Wikibase\Repo\Domains\Statements\Domain\ReadModel\Statement as ReadModelStatement;
@@ -96,18 +95,7 @@ class AddLexemeStatementTest extends MediaWikiUnitTestCase {
 				$expectedLastModified,
 			) );
 
-		$metadataRetriever = $this->createStub(
-			LexemeRevisionMetadataRetriever::class
-		);
-		$metadataRetriever->method( 'getLatestRevisionMetadata' )
-			->willReturn(
-				LatestLexemeRevisionMetadataResult::concreteRevision(
-					1,
-					'20260910070707',
-				)
-			);
 		$response = $this->newUseCase(
-			metadataRetriever: $metadataRetriever,
 			lexemeRetriever: $lexemeRetriever,
 			lexemeUpdater: $lexemeUpdater,
 			guidGenerator: $guidGenerator,
@@ -159,88 +147,41 @@ class AddLexemeStatementTest extends MediaWikiUnitTestCase {
 		}
 	}
 
-	public function testGivenLexemeIsRedirect_throws(): void {
-		$redirectTarget = new LexemeId( 'L456' );
+	/**
+	 * @dataProvider notFoundOrRedirectProvider
+	 */
+	public function testGivenLexemeNotFoundOrRedirect_throwsWithoutUpdating( Exception $expectedException ): void {
+		$getLatestRevisionMetadata = $this->createMock( GetLatestLexemeRevisionMetadata::class );
+		$getLatestRevisionMetadata->expects( $this->once() )
+			->method( 'assertLexemeExists' )
+			->with( new LexemeId( 'L123' ) )
+			->willThrowException( $expectedException );
 
-		$metadataRetriever = $this->createStub(
-			LexemeRevisionMetadataRetriever::class
-		);
-		$metadataRetriever->method( 'getLatestRevisionMetadata' )
-			->willReturn(
-				LatestLexemeRevisionMetadataResult::redirect( $redirectTarget )
-			);
+		$assertUserIsAuthorized = $this->createMock( AssertUserIsAuthorized::class );
+		$assertUserIsAuthorized->expects( $this->never() )->method( 'checkEditPermissions' );
 
-		$lexemeRetriever = $this->createMock(
-			LexemeWriteModelRetriever::class
-		);
-		$lexemeRetriever->expects( $this->never() )
-			->method( 'getLexemeWriteModel' );
+		$lexemeRetriever = $this->createMock( LexemeWriteModelRetriever::class );
+		$lexemeRetriever->expects( $this->never() )->method( 'getLexemeWriteModel' );
+
+		$lexemeUpdater = $this->createMock( LexemeUpdater::class );
+		$lexemeUpdater->expects( $this->never() )->method( 'update' );
 
 		try {
 			$this->newUseCase(
-				metadataRetriever: $metadataRetriever,
 				lexemeRetriever: $lexemeRetriever,
-			)->execute(
-				new AddLexemeStatementRequest(
-					'L123',
-					[],
-					[],
-					false,
-					null,
-					null,
-				)
-			);
-			$this->fail( 'Expected LexemeRedirect to be thrown' );
-		} catch ( LexemeRedirect $e ) {
-			$this->assertSame(
-				$redirectTarget,
-				$e->redirectTarget
-			);
+				lexemeUpdater: $lexemeUpdater,
+				getLatestRevisionMetadata: $getLatestRevisionMetadata,
+				assertUserIsAuthorized: $assertUserIsAuthorized,
+			)->execute( new AddLexemeStatementRequest( 'L123', [], [], false, null, null ) );
+			$this->fail( 'Expected exception to be thrown' );
+		} catch ( UseCaseError | LexemeRedirect $e ) {
+			$this->assertSame( $expectedException, $e );
 		}
 	}
 
-	public function testGivenLexemeNotFound_throws(): void {
-		$metadataRetriever = $this->createStub(
-			LexemeRevisionMetadataRetriever::class
-		);
-		$metadataRetriever->method( 'getLatestRevisionMetadata' )
-			->willReturn( LatestLexemeRevisionMetadataResult::lexemeNotFound() );
-
-		$lexemeRetriever = $this->createMock(
-			LexemeWriteModelRetriever::class
-		);
-		$lexemeRetriever->expects( $this->never() )
-			->method( 'getLexemeWriteModel' );
-
-		try {
-			$this->newUseCase(
-				metadataRetriever: $metadataRetriever,
-				lexemeRetriever: $lexemeRetriever,
-			)->execute(
-				new AddLexemeStatementRequest(
-					'L123',
-					[],
-					[],
-					false,
-					null,
-					null,
-				)
-			);
-			$this->fail( 'Expected UseCaseError to be thrown' );
-		} catch ( UseCaseError $e ) {
-			$this->assertSame(
-				UseCaseError::RESOURCE_NOT_FOUND,
-				$e->errorCode
-			);
-			$this->assertSame(
-				'The requested resource does not exist',
-				$e->errorMessage
-			);
-			$this->assertSame(
-				[ UseCaseError::CONTEXT_RESOURCE_TYPE => 'lexeme' ],
-				$e->context
-			);
-		}
+	public static function notFoundOrRedirectProvider(): iterable {
+		yield 'lexeme not found' => [ UseCaseError::newResourceNotFound( 'lexeme' ) ];
+		yield 'lexeme redirected' => [ new LexemeRedirect( new LexemeId( 'L456' ) ) ];
 	}
 
 	/**
@@ -287,20 +228,8 @@ class AddLexemeStatementTest extends MediaWikiUnitTestCase {
 		$lexemeUpdater = $this->createStub( LexemeUpdater::class );
 		$lexemeUpdater->method( 'update' )->willThrowException( $exception );
 
-		$metadataRetriever = $this->createStub(
-			LexemeRevisionMetadataRetriever::class
-		);
-		$metadataRetriever->method( 'getLatestRevisionMetadata' )
-			->willReturn(
-				LatestLexemeRevisionMetadataResult::concreteRevision(
-					1,
-					'20260910070707',
-				)
-			);
-
 		try {
 			$this->newUseCase(
-				metadataRetriever: $metadataRetriever,
 				lexemeRetriever: $lexemeRetriever,
 				lexemeUpdater: $lexemeUpdater,
 				guidGenerator: $guidGenerator,
@@ -352,19 +281,13 @@ class AddLexemeStatementTest extends MediaWikiUnitTestCase {
 	}
 
 	private function newUseCase(
-		?LexemeRevisionMetadataRetriever $metadataRetriever = null,
+		?GetLatestLexemeRevisionMetadata $getLatestRevisionMetadata = null,
 		?LexemeWriteModelRetriever $lexemeRetriever = null,
 		?LexemeUpdater $lexemeUpdater = null,
 		?GuidGenerator $guidGenerator = null,
 		?AddLexemeStatementValidator $validator = null,
 		?AssertUserIsAuthorized $assertUserIsAuthorized = null,
 	): AddLexemeStatement {
-		if ( $metadataRetriever === null ) {
-			$metadataRetriever = $this->createStub( LexemeRevisionMetadataRetriever::class );
-			$metadataRetriever->method( 'getLatestRevisionMetadata' )
-				->willReturn( LatestLexemeRevisionMetadataResult::concreteRevision( 1, '20260910070707' ) );
-		}
-
 		if ( $validator === null ) {
 			$validator = $this->createStub( AddLexemeStatementValidator::class );
 			$validator->method( 'getValidatedLexemeId' )
@@ -375,7 +298,7 @@ class AddLexemeStatementTest extends MediaWikiUnitTestCase {
 			$lexemeUpdater ?? $this->createStub( LexemeUpdater::class ),
 			$guidGenerator ?? $this->createStub( GuidGenerator::class ),
 			$validator,
-			$metadataRetriever,
+			$getLatestRevisionMetadata ?? $this->createStub( GetLatestLexemeRevisionMetadata::class ),
 			$assertUserIsAuthorized ?? $this->createStub( AssertUserIsAuthorized::class ),
 		);
 	}
