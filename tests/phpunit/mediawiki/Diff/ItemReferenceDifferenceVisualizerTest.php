@@ -146,11 +146,8 @@ class ItemReferenceDifferenceVisualizerTest extends TestCase {
 
 	private function getIdFormatter() {
 		$formatter = $this->createMock( EntityIdFormatter::class );
-		$formatter->method( $this->anything() )
-			->willReturnCallback( static function ( EntityId $entityId ) {
-				$id = $entityId->getSerialization();
-				return 'formatted ' . $id;
-			} );
+		$formatter->method( 'formatEntityId' )
+			->willReturnCallback( static fn ( EntityId $id ) => "formatted $id" );
 		return $formatter;
 	}
 

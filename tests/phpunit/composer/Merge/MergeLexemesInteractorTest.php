@@ -84,9 +84,9 @@ class MergeLexemesInteractorTest extends MediaWikiIntegrationTestCase {
 		$this->targetLexeme = NewLexeme::havingId( 'L321' )->build();
 
 		$this->lexemeMerger = $this->createMock( LexemeMerger::class );
-		$this->permissionChecker = $this->createConfiguredMock( EntityPermissionChecker::class, [
-			'getPermissionStatusForEntityId' => PermissionStatus::newGood(),
-		] );
+		$this->permissionChecker = $this->createMock( EntityPermissionChecker::class );
+		$this->permissionChecker->method( 'getPermissionStatusForEntityId' )
+			->willReturn( PermissionStatus::newGood() );
 		$this->summaryFormatter = $this->newMockSummaryFormatter();
 		$this->context = $this->createMock( IContextSource::class );
 		$this->context->method( 'getUser' )
@@ -191,9 +191,9 @@ class MergeLexemesInteractorTest extends MediaWikiIntegrationTestCase {
 	}
 
 	public function testGivenUserDoesNotHavePermission_throwsException() {
-		$this->permissionChecker = $this->createConfiguredMock( EntityPermissionChecker::class, [
-			'getPermissionStatusForEntityId' => PermissionStatus::newFatal( 'message' ),
-		] );
+		$this->permissionChecker = $this->createMock( EntityPermissionChecker::class );
+		$this->permissionChecker->method( 'getPermissionStatusForEntityId' )
+			->willReturn( PermissionStatus::newFatal( 'message' ) );
 
 		$this->expectException( PermissionDeniedException::class );
 		$this->newMergeInteractor()
@@ -235,11 +235,10 @@ class MergeLexemesInteractorTest extends MediaWikiIntegrationTestCase {
 		$failingEditEntity = $this->createMock( EditEntity::class );
 		$failingEditEntity->method( 'attemptSave' )
 			->willReturn( EditEntityStatus::newFatal( 'failed-save' ) );
-		$this->setService( 'WikibaseRepo.EditEntityFactory',
-			$this->createConfiguredMock( MediaWikiEditEntityFactory::class, [
-				'newEditEntity' => $failingEditEntity,
-			] )
-		);
+		$factory = $this->createMock( MediaWikiEditEntityFactory::class );
+		$factory->method( 'newEditEntity' )
+			->willReturn( $failingEditEntity );
+		$this->setService( 'WikibaseRepo.EditEntityFactory', $factory );
 
 		$this->expectException( LexemeSaveFailedException::class );
 		$this->newMergeInteractor()

@@ -60,8 +60,6 @@ class FormIdHtmlFormatterTest extends MediaWikiLangTestCase {
 	}
 
 	private function getMockTextProvider(): LocalizedTextProvider {
-		$mock = $this->createMock( LocalizedTextProvider::class );
-
 		$getMethodValuesMap = [
 			[
 				'wikibaselexeme-formidformatter-separator-multiple-representation',
@@ -75,7 +73,11 @@ class FormIdHtmlFormatterTest extends MediaWikiLangTestCase {
 				'L999-F666: noun, verb',
 			],
 		];
-		$mock->method( $this->logicalOr( 'get', 'getEscaped' ) )
+
+		$mock = $this->createMock( LocalizedTextProvider::class );
+		$mock->method( 'get' )
+			->willReturnMap( $getMethodValuesMap );
+		$mock->method( 'getEscaped' )
 			->willReturnMap( $getMethodValuesMap );
 		return $mock;
 	}

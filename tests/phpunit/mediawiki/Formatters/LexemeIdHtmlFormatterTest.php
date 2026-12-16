@@ -115,7 +115,7 @@ class LexemeIdHtmlFormatterTest extends TestCase {
 
 	public function testGivenLexicalCategoryWithoutLabel_showsItemId() {
 		$lookup = $this->createMock( LabelDescriptionLookup::class );
-		$lookup->method( $this->anything() )
+		$lookup->method( 'getLabel' )
 			->willReturn( null );
 		$formatter = new LexemeIdHtmlFormatter(
 			$this->newEntityLookup(),
@@ -174,7 +174,7 @@ class LexemeIdHtmlFormatterTest extends TestCase {
 	private function newLabelDescriptionLookup() {
 		$lookup = $this->createMock( LabelDescriptionLookup::class );
 
-		$lookup->method( $this->anything() )
+		$lookup->method( 'getLabel' )
 			->willReturnCallback( static function ( ItemId $id ) {
 				if ( $id->getSerialization() === self::LANGUAGE_ID ) {
 					$text = self::LANGUAGE;
