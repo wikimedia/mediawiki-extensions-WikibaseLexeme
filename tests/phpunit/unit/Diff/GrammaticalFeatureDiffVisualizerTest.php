@@ -54,7 +54,7 @@ class GrammaticalFeatureDiffVisualizerTest extends MediaWikiUnitTestCase {
 	private function getItemRefDiffVisualizer() {
 		$diffVis = $this->createMock( ItemReferenceDifferenceVisualizer::class );
 
-		$diffVis->method( $this->anything() )
+		$diffVis->method( 'visualize' )
 			->willReturnCallback( static function ( $headerText, Diff $diff ) {
 				$diffOp = $diff[0];
 				$oldValue = $diffOp instanceof DiffOpAdd ? '' : $diffOp->getOldValue();

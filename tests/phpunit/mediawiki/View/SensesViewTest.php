@@ -172,9 +172,10 @@ class SensesViewTest extends TestCase {
 	}
 
 	private function getLanguageNameMock(): LanguageNameLookup {
-		return $this->createConfiguredMock( LanguageNameLookup::class, [
-			'getName' => 'English',
-		] );
+		$lookup = $this->createMock( LanguageNameLookup::class );
+		$lookup->method( 'getName' )
+			->willReturn( 'English' );
+		return $lookup;
 	}
 
 }
