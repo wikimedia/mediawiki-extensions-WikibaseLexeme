@@ -9,7 +9,7 @@ use Wikibase\DataModel\Entity\EntityId;
 use Wikibase\DataModel\Entity\ItemId;
 use Wikibase\DataModel\Services\EntityId\EntityIdFormatter;
 use Wikibase\DataModel\Services\Lookup\EntityLookup;
-use Wikibase\DataModel\Services\Lookup\LabelDescriptionLookup;
+use Wikibase\DataModel\Services\Lookup\LabelLookup;
 use Wikibase\DataModel\Term\TermList;
 use Wikibase\Lexeme\Domain\Model\Lexeme;
 use Wikibase\Lexeme\Domain\Model\LexemeId;
@@ -28,11 +28,6 @@ class LexemeIdHtmlFormatter implements EntityIdFormatter {
 	private $entityLookup;
 
 	/**
-	 * @var LabelDescriptionLookup
-	 */
-	private $labelDescriptionLookup;
-
-	/**
 	 * @var EntityTitleLookup
 	 */
 	private $titleLookup;
@@ -48,14 +43,13 @@ class LexemeIdHtmlFormatter implements EntityIdFormatter {
 
 	public function __construct(
 		EntityLookup $entityLookup,
-		LabelDescriptionLookup $labelDescriptionLookup,
+		private readonly LabelLookup $labelLookup,
 		EntityTitleLookup $titleLookup,
 		LocalizedTextProvider $textProvider,
 		NonExistingEntityIdHtmlFormatter $nonExistingEntityIdHtmlFormatter
 	) {
 		// TODO: This formatter should not load entire entities.
 		$this->entityLookup = $entityLookup;
-		$this->labelDescriptionLookup = $labelDescriptionLookup;
 		$this->titleLookup = $titleLookup;
 		$this->textProvider = $textProvider;
 		$this->nonExistingFormatter = $nonExistingEntityIdHtmlFormatter;
@@ -149,7 +143,7 @@ class LexemeIdHtmlFormatter implements EntityIdFormatter {
 	 * @return string
 	 */
 	private function getLabel( ItemId $id ) {
-		$label = $this->labelDescriptionLookup->getLabel( $id );
+		$label = $this->labelLookup->getLabel( $id );
 		return $label ? $label->getText() : $id->getSerialization();
 	}
 

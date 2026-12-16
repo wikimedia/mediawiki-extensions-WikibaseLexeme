@@ -4,9 +4,9 @@ namespace Wikibase\Lexeme\Tests\MediaWiki\Formatters;
 
 use MediaWiki\Title\Title;
 use PHPUnit\Framework\TestCase;
-use Wikibase\DataModel\Entity\ItemId;
+use Wikibase\DataModel\Entity\EntityId;
 use Wikibase\DataModel\Services\Lookup\InMemoryEntityLookup;
-use Wikibase\DataModel\Services\Lookup\LabelDescriptionLookup;
+use Wikibase\DataModel\Services\Lookup\LabelLookup;
 use Wikibase\DataModel\Term\Term;
 use Wikibase\Lexeme\Domain\Model\LexemeId;
 use Wikibase\Lexeme\Presentation\Formatters\LexemeIdHtmlFormatter;
@@ -114,7 +114,7 @@ class LexemeIdHtmlFormatterTest extends TestCase {
 	}
 
 	public function testGivenLexicalCategoryWithoutLabel_showsItemId() {
-		$lookup = $this->createMock( LabelDescriptionLookup::class );
+		$lookup = $this->createMock( LabelLookup::class );
 		$lookup->method( 'getLabel' )
 			->willReturn( null );
 		$formatter = new LexemeIdHtmlFormatter(
@@ -140,7 +140,7 @@ class LexemeIdHtmlFormatterTest extends TestCase {
 	private function newFormatter() {
 		return new LexemeIdHtmlFormatter(
 			$this->newEntityLookup(),
-			$this->newLabelDescriptionLookup(),
+			$this->newLabelLookup(),
 			$this->newTitleLookup(),
 			new DummyLocalizedTextProvider(),
 			new NonExistingEntityIdHtmlFormatter(
@@ -168,20 +168,13 @@ class LexemeIdHtmlFormatterTest extends TestCase {
 		return $lookup;
 	}
 
-	/**
-	 * @return LabelDescriptionLookup
-	 */
-	private function newLabelDescriptionLookup() {
-		$lookup = $this->createMock( LabelDescriptionLookup::class );
+	private function newLabelLookup(): LabelLookup {
+		$lookup = $this->createMock( LabelLookup::class );
 
 		$lookup->method( 'getLabel' )
-			->willReturnCallback( static function ( ItemId $id ) {
-				if ( $id->getSerialization() === self::LANGUAGE_ID ) {
-					$text = self::LANGUAGE;
-				} else {
-					$text = self::LEXICAL_CATEGORY;
-				}
-				return new Term( 'en', $text );
+			->willReturnCallback( static fn ( EntityId $id ) => match ( $id->getSerialization() ) {
+				self::LANGUAGE_ID => new Term( 'en', self::LANGUAGE ),
+				default => new Term( 'en', self::LEXICAL_CATEGORY ),
 			} );
 
 		return $lookup;

@@ -290,11 +290,11 @@ return [
 			);
 		},
 		Def::ENTITY_ID_HTML_LINK_FORMATTER_CALLBACK => static function ( Language $language ) {
-			$languageLabelLookup = WikibaseRepo::getFallbackLabelDescriptionLookupFactory()
+			$labelLookup = WikibaseRepo::getFallbackLabelDescriptionLookupFactory()
 				->newLabelDescriptionLookup( $language );
 			return new LexemeIdHtmlFormatter(
 				WikibaseRepo::getEntityLookup(),
-				$languageLabelLookup,
+				$labelLookup,
 				WikibaseRepo::getEntityTitleLookup(),
 				new MediaWikiLocalizedTextProvider( $language ),
 				new NonExistingEntityIdHtmlFormatter(

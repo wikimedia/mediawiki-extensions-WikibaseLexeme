@@ -3,7 +3,6 @@
 namespace Wikibase\Lexeme\Tests\MediaWiki\Specials;
 
 use DataValues\StringValue;
-use Exception;
 use MediaWiki\Block\Restriction\NamespaceRestriction;
 use MediaWiki\Context\RequestContext;
 use MediaWiki\Exception\PermissionsError;
@@ -20,6 +19,7 @@ use MediaWiki\User\TempUser\TempUserConfig;
 use MediaWiki\User\User;
 use MediaWiki\User\UserIdentity;
 use Wikibase\DataModel\Entity\EntityDocument;
+use Wikibase\DataModel\Entity\EntityId;
 use Wikibase\DataModel\Entity\ItemId;
 use Wikibase\DataModel\Term\TermFallback;
 use Wikibase\DataModel\Term\TermTypes;
@@ -337,27 +337,15 @@ class SpecialNewLexemeTest extends SpecialNewEntityTestCase {
 		$labelDescriptionLookup = $this->createMock( FallbackLabelDescriptionLookup::class );
 		$labelDescriptionLookup->expects( $this->exactly( 2 ) )
 			->method( 'getLabel' )
-			->willReturnCallback( static function ( ItemId $itemId ): ?TermFallback {
-				switch ( $itemId->getSerialization() ) {
-					case 'Q1':
-						return new TermFallback( 'de', 'Nomen', 'de', 'de' );
-					case 'Q2':
-						return null;
-					default:
-						throw new Exception( 'Expected Q1 or Q2, got ' . $itemId->getSerialization() );
-				}
+			->willReturnCallback( static fn ( EntityId $id ) => match ( $id->getSerialization() ) {
+				'Q1' => new TermFallback( 'de', 'Nomen', 'de', 'de' ),
+				default => null
 			} );
 		$labelDescriptionLookup->expects( $this->exactly( 2 ) )
 			->method( 'getDescription' )
-			->willReturnCallback( static function ( ItemId $itemId ): ?TermFallback {
-				switch ( $itemId->getSerialization() ) {
-					case 'Q1':
-						return new TermFallback( 'de', 'lexical category', 'en', 'en' );
-					case 'Q2':
-						return null;
-					default:
-						throw new Exception( 'Expected Q1 or Q2, got ' . $itemId->getSerialization() );
-				}
+			->willReturnCallback( static fn ( EntityId $id ) => match ( $id->getSerialization() ) {
+				'Q1' => new TermFallback( 'de', 'lexical category', 'en', 'en' ),
+				default => null
 			} );
 		$labelDescriptionLookupFactory = $this->createMock( FallbackLabelDescriptionLookupFactory::class );
 		$labelDescriptionLookupFactory->expects( $this->once() )

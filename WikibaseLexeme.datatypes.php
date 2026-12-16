@@ -55,13 +55,13 @@ return [
 				$userLanguage = $services->getLanguageFactory()
 					->getLanguage( $options->getOption( ValueFormatter::OPT_LANG ) );
 
-				$labelDescriptionLookup = WikibaseRepo::getFallbackLabelDescriptionLookupFactory( $services )
+				$labelLookup = WikibaseRepo::getFallbackLabelDescriptionLookupFactory( $services )
 					->newLabelDescriptionLookup( $userLanguage );
 
 				return new EntityIdValueFormatter(
 					new LexemeIdHtmlFormatter(
 						WikibaseRepo::getEntityLookup( $services ),
-						$labelDescriptionLookup,
+						$labelLookup,
 						WikibaseRepo::getEntityTitleLookup( $services ),
 						new MediaWikiLocalizedTextProvider( $userLanguage ),
 						new NonExistingEntityIdHtmlFormatter(
