@@ -51,7 +51,6 @@ class LexemeDiffVisualizerIntegrationTest extends WikibaseLexemeIntegrationTestC
 	}
 
 	public function testAddedStatementsWithLexemesAsTargetDisplayLemma() {
-
 		$diffVisualizer = $this->newDiffVisualizer();
 
 		$l1 = new Lexeme( new LexemeId( 'L1' ) );

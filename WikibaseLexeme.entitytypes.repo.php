@@ -94,7 +94,6 @@ return [
 			TermLanguageFallbackChain $termFallbackChain,
 			EntityDocument $entity
 		) {
-
 			$factory = new LexemeViewFactory(
 				$language,
 				$termFallbackChain

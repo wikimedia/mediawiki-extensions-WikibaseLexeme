@@ -12,16 +12,15 @@ use Wikibase\Lexeme\Tests\Unit\DataModel\NewSense;
 use Wikibase\Lib\Tests\MockRepository;
 use Wikimedia\TestingAccessWrapper;
 
-/**
- * @license GPL-2.0-or-later
- */
-
 if (
 	!ExtensionRegistry::getInstance()->isLoaded( 'WikibaseClient' ) ||
 	!ExtensionRegistry::getInstance()->isLoaded( 'Scribunto' )
 ) {
 	/**
 	 * Fake base class in case Scribunto or Wikibase client is not available.
+	 *
+	 * @phpcs:disable Generic.Classes.DuplicateClassName.Found
+	 * @phpcs:disable Generic.Files.OneObjectStructurePerFile.MultipleFound
 	 */
 	abstract class WikibaseLexemeLibraryTestCase extends \PHPUnit\Framework\TestCase {
 

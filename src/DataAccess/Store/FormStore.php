@@ -204,7 +204,6 @@ class FormStore implements EntityStore {
 	 * @return EntityRevision guaranteed to contain a Lexeme
 	 */
 	private function getLexemeRevision( FormId $formId, $revisionId = 0 ) {
-
 		if ( !is_int( $revisionId ) ) {
 			throw new UnexpectedValueException(
 				'EntityRevisionLookup does not accept non-int revision ids!'

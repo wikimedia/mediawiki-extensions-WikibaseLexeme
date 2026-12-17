@@ -60,7 +60,6 @@ class LexemeStubRdfBuilder implements EntityStubRdfBuilder {
 	 * representation of the entity.
 	 */
 	public function addEntityStub( EntityId $entityId ): void {
-
 		$entity = $this->entityLookup->getEntity( $entityId );
 
 		if ( $entity instanceof Lexeme ) {
