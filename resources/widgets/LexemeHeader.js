@@ -4,6 +4,7 @@ wikibase.lexeme.widgets.buildLexemeHeader = ( function ( wb ) {
 
 	var Vue = require( 'vue' );
 	var Vuex = require( 'vuex' );
+	var captcha = require( 'wikibase.captcha' );
 	var newLexemeHeaderStore = require( './LexemeHeader.newLexemeHeaderStore.js' );
 	var newLemmaWidget = require( './LemmaWidget.newLemmaWidget.js' );
 	var newLanguageAndLexicalCategoryWidget = require( './LanguageAndLexicalCategoryWidget.js' );
@@ -45,7 +46,7 @@ wikibase.lexeme.widgets.buildLexemeHeader = ( function ( wb ) {
 	 */
 	function init( lexeme ) {
 		var repoApi = new wb.api.RepoApi(
-			new mw.Api(),
+			captcha.withCaptcha( new mw.Api() ),
 			mw.config.get( 'wgUserLanguage' ),
 			require( '../view/config.json' ).tags
 		);
