@@ -32,7 +32,7 @@ class MediaWikiPageSubEntityMetaDataAccessorTest extends TestCase {
 		$entityIds = [ new SenseId( 'L1-S1' ), new FormId( 'L2-F2' ) ];
 		$mockedRevisionInformation = [ 'L1' => true, 'L2' => true ]; // using true as a dummy value
 		$expectedReturn = [ 'L1-S1' => true, 'L2-F2' => true ]; // using true as a dummy value
-		$entityDataAccessor = $this->getMediaWikiPageSubEntityMetaDataAccessor_mockAccessor(
+		$entityDataAccessor = $this->getMockAccessor(
 			$entityIds,
 			array_fill( 0, count( $entityIds ), '1' ), // dummy revision ids, irrelevant for this test
 			$mockedRevisionInformation
@@ -56,7 +56,7 @@ class MediaWikiPageSubEntityMetaDataAccessorTest extends TestCase {
 
 		$this->expectException( LogicException::class );
 
-		$entityDataAccessor = $this->getMediaWikiPageSubEntityMetaDataAccessor_mockAccessor(
+		$entityDataAccessor = $this->getMockAccessor(
 			[ $senseId, $lexemeId ],
 			[ 1, 1 ],
 			[ 1, 1 ]
@@ -78,7 +78,7 @@ class MediaWikiPageSubEntityMetaDataAccessorTest extends TestCase {
 		$expectedEntityIds = array_map( static function ( $entityId ) {
 			return $entityId->getLexemeId();
 		}, $entityIds );
-		$entityDataAccessor = $this->getMediaWikiPageSubEntityMetaDataAccessor_mockAccessor(
+		$entityDataAccessor = $this->getMockAccessor(
 			$expectedEntityIds,
 			$mockedRevIds
 		);
@@ -101,11 +101,11 @@ class MediaWikiPageSubEntityMetaDataAccessorTest extends TestCase {
 		return $mockSubEntityId;
 	}
 
-	private function getMediaWikiPageSubEntityMetaDataAccessor_mockAccessor(
-		$expectedEntityIds = [],
-		$mockedRevIds = [],
-		$mockedRevisions = []
-	) {
+	private function getMockAccessor(
+		array $expectedEntityIds,
+		array $mockedRevIds,
+		array $mockedRevisions = []
+	): MediaWikiPageSubEntityMetaDataAccessor {
 		$latestRevisionIDs = [];
 		foreach ( $expectedEntityIds as $key => $expectedEntityId ) {
 			$latestRevisionIDs[ $expectedEntityId->getSerialization() ] = $mockedRevIds[ $key ];

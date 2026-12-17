@@ -16,7 +16,6 @@ class CartesianProduct {
 	 * @return self
 	 */
 	public static function create( ...$args ) {
-
 		$resultingValues = array_map(
 			static function ( $generatedValue ) {
 				if ( $generatedValue instanceof GeneratedValueSingle ) {

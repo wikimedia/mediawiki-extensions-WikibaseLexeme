@@ -650,7 +650,6 @@ class SpecialNewLexemeTest extends SpecialNewEntityTestCase {
 	 * @dataProvider provideValidEntityCreationRequests
 	 */
 	public function testEntityIsBeingCreated_WhenValidInputIsGiven( array $formData ) {
-
 		if ( $formData[SpecialNewLexeme::FIELD_LEMMA_LANGUAGE] === 'mis' ) {
 			if ( !(
 				ExtensionRegistry::getInstance()->isLoaded( 'cldr' )

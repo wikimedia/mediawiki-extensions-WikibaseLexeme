@@ -26,7 +26,6 @@ class FormValidator {
 	 * @throws UseCaseError
 	 */
 	public function validateAndDeserialize( array $serialization, string $basePath ): BlankForm {
-
 		if ( !array_key_exists( 'representations', $serialization ) ) {
 			throw UseCaseError::newMissingField( $basePath, 'representations' );
 		}
