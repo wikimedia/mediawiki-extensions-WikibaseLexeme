@@ -2,7 +2,6 @@
 
 namespace Wikibase\Lexeme\Tests\DataModel\Serialization;
 
-use HamcrestPHPUnitIntegration;
 use MediaWikiIntegrationTestCase;
 use Serializers\Exceptions\SerializationException;
 use Serializers\Serializer;
@@ -25,7 +24,6 @@ use Wikibase\Lexeme\Tests\Unit\DataModel\NewSense;
  * @author Amir Sarabadani <ladsgroup@gmail.com>
  */
 class ExternalLexemeSerializerTest extends MediaWikiIntegrationTestCase {
-	use HamcrestPHPUnitIntegration;
 
 	private function newSerializer() {
 		$statementListSerializer = $this->createMock( Serializer::class );
@@ -84,7 +82,7 @@ class ExternalLexemeSerializerTest extends MediaWikiIntegrationTestCase {
 
 		$serialization = $this->newSerializer()->serialize( $lexeme );
 
-		$this->assertThatHamcrest( $serialization, hasKeyValuePair( 'type', 'lexeme' ) );
+		$this->assertSame( 'lexeme', $serialization['type'] );
 	}
 
 	public function testLexemeWithLexicalCategory_SerializesLexicalCategory() {
@@ -94,7 +92,7 @@ class ExternalLexemeSerializerTest extends MediaWikiIntegrationTestCase {
 
 		$serialization = $this->newSerializer()->serialize( $lexeme );
 
-		$this->assertThatHamcrest( $serialization, hasKeyValuePair( 'lexicalCategory', 'Q1' ) );
+		$this->assertSame( 'Q1', $serialization['lexicalCategory'] );
 	}
 
 	public function testLexemeWithLanguage_SerializesLanguage() {
@@ -104,7 +102,7 @@ class ExternalLexemeSerializerTest extends MediaWikiIntegrationTestCase {
 
 		$serialization = $this->newSerializer()->serialize( $lexeme );
 
-		$this->assertThatHamcrest( $serialization, hasKeyValuePair( 'language', 'Q2' ) );
+		$this->assertSame( 'Q2', $serialization['language'] );
 	}
 
 	public function testLexemeWithId_SerializesId() {
@@ -114,7 +112,7 @@ class ExternalLexemeSerializerTest extends MediaWikiIntegrationTestCase {
 
 		$serialization = $this->newSerializer()->serialize( $lexeme );
 
-		$this->assertThatHamcrest( $serialization, hasKeyValuePair( 'id', 'L1' ) );
+		$this->assertSame( 'L1', $serialization['id'] );
 	}
 
 	public function testLexemeWithStatements_SerializesStatements() {
@@ -124,7 +122,7 @@ class ExternalLexemeSerializerTest extends MediaWikiIntegrationTestCase {
 
 		$serialization = $this->newSerializer()->serialize( $lexeme );
 
-		$this->assertThatHamcrest( $serialization, hasKeyValuePair( 'claims', 'P1' ) );
+		$this->assertSame( 'P1', $serialization['claims'] );
 	}
 
 	public function testLexemeWithLemmas_SerializesLemmas() {
@@ -134,10 +132,7 @@ class ExternalLexemeSerializerTest extends MediaWikiIntegrationTestCase {
 
 		$serialization = $this->newSerializer()->serialize( $lexeme );
 
-		$this->assertThatHamcrest(
-			$serialization,
-			hasKeyValuePair( 'lemmas', hasKeyValuePair( 'ja', 'Tokyo' ) )
-		);
+		$this->assertSame( [ 'ja' => 'Tokyo' ], $serialization['lemmas'] );
 	}
 
 	public function testLexemeWithoutForms_LexemeSerializationEmptyArrayAsForms() {
@@ -145,7 +140,7 @@ class ExternalLexemeSerializerTest extends MediaWikiIntegrationTestCase {
 
 		$serialization = $this->newSerializer()->serialize( $lexeme );
 
-		$this->assertThatHamcrest( $serialization, hasKeyValuePair( 'forms', emptyArray() ) );
+		$this->assertSame( [], $serialization['forms'] );
 	}
 
 	public function testLexemeHasFormWithId_LexemeSerializationHasFormWithThatId() {
@@ -155,10 +150,7 @@ class ExternalLexemeSerializerTest extends MediaWikiIntegrationTestCase {
 
 		$serialization = $this->newSerializer()->serialize( $lexeme );
 
-		$this->assertThatHamcrest(
-			$serialization,
-			hasKeyValuePair( 'forms', hasItemInArray( hasKeyValuePair( 'id', 'L1-F1' ) ) )
-		);
+		$this->assertSame( 'L1-F1', $serialization['forms'][0]['id'] );
 	}
 
 	public function testFormWithRepresentation_SerializesFromRepresentation() {
@@ -168,13 +160,9 @@ class ExternalLexemeSerializerTest extends MediaWikiIntegrationTestCase {
 
 		$serialization = $this->newSerializer()->serialize( $lexeme );
 
-		$formSerialization = $serialization['forms'][0];
-		$this->assertThatHamcrest(
-			$formSerialization,
-			hasKeyValuePair(
-				'representations',
-				hasKeyValuePair( 'en', 'some representation' )
-			)
+		$this->assertSame(
+			[ 'en' => 'some representation' ],
+			$serialization['forms'][0]['representations']
 		);
 	}
 
@@ -185,9 +173,7 @@ class ExternalLexemeSerializerTest extends MediaWikiIntegrationTestCase {
 
 		$serialization = $this->newSerializer()->serialize( $lexeme );
 
-		$this->assertThatHamcrest( $serialization, hasKeyValuePair( "forms",
-			hasItemInArray(
-				hasKeyValuePair( "claims", equalTo( "P2" ) ) ) ) );
+		$this->assertSame( 'P2', $serialization['forms'][0]['claims'] );
 	}
 
 	public function testSerializeGrammaticalFeaturesOnForms() {
@@ -197,11 +183,7 @@ class ExternalLexemeSerializerTest extends MediaWikiIntegrationTestCase {
 
 		$serialization = $this->newSerializer()->serialize( $lexeme );
 
-		$this->assertThatHamcrest( $serialization, hasKeyValuePair( "forms",
-			 hasItemInArray(
-					hasKeyValuePair( "grammaticalFeatures", equalTo( [ 'Q1' ] ) )
-			 )
-		) );
+		$this->assertSame( [ 'Q1' ], $serialization['forms'][0]['grammaticalFeatures'] );
 	}
 
 	public function testSerializeSensesIds() {
@@ -212,12 +194,9 @@ class ExternalLexemeSerializerTest extends MediaWikiIntegrationTestCase {
 
 		$serialization = $this->newSerializer()->serialize( $lexeme );
 
-		$this->assertThatHamcrest( $serialization, hasKeyValuePair( "senses",
-			 hasItems(
-				 hasKeyValuePair( "id", 'L1-S1' ),
-				 hasKeyValuePair( "id", 'L1-S2' )
-			 )
-		) );
+		$this->assertCount( 2, $serialization['senses'] );
+		$this->assertSame( 'L1-S1', $serialization['senses'][0]['id'] );
+		$this->assertSame( 'L1-S2', $serialization['senses'][1]['id'] );
 	}
 
 	public function testSerializeGlossesOnSenses() {
@@ -231,17 +210,10 @@ class ExternalLexemeSerializerTest extends MediaWikiIntegrationTestCase {
 
 		$serialization = $this->newSerializer()->serialize( $lexeme );
 
-		$this->assertThatHamcrest( $serialization, hasKeyValuePair( "senses",
-			 hasItemInArray(
-				 hasKeyValuePair( "glosses",
-					  both(
-						  hasKeyValuePair( 'en', 'en gloss' )
-					  )->andAlso(
-						  hasKeyValuePair( 'fr', 'fr gloss' )
-					  )
-				 )
-			 )
-		) );
+		$this->assertSame(
+			[ 'en' => 'en gloss', 'fr' => 'fr gloss' ],
+			$serialization['senses'][0]['glosses']
+		);
 	}
 
 	public function testSerializesStatementsOnSenses() {
@@ -253,15 +225,7 @@ class ExternalLexemeSerializerTest extends MediaWikiIntegrationTestCase {
 
 		$serialization = $this->newSerializer()->serialize( $lexeme );
 
-		$this->assertThatHamcrest(
-			$serialization,
-			hasKeyValuePair(
-				'senses',
-				hasItemInArray(
-					hasKeyValuePair( 'claims', 'P2' )
-				)
-			)
-		);
+		$this->assertSame( 'P2', $serialization['senses'][0]['claims'] );
 	}
 
 	public function testDoesNotSerializeNextFormId() {
@@ -269,7 +233,7 @@ class ExternalLexemeSerializerTest extends MediaWikiIntegrationTestCase {
 
 		$serialization = $this->newSerializer()->serialize( $lexeme );
 
-		$this->assertThatHamcrest( $serialization, not( hasKeyInArray( 'nextFormId' ) ) );
+		$this->assertArrayNotHasKey( 'nextFormId', $serialization );
 	}
 
 	public function testSensesKeyExists() {

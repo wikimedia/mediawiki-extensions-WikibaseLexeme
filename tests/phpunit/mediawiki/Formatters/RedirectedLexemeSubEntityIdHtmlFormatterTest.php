@@ -2,7 +2,6 @@
 
 namespace Wikibase\Lexeme\Tests\MediaWiki\Formatters;
 
-use HamcrestPHPUnitIntegration;
 use InvalidArgumentException;
 use MediaWiki\Title\Title;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -20,8 +19,6 @@ use Wikibase\Lib\Store\EntityTitleLookup;
  * @license GPL-2.0-or-later
  */
 class RedirectedLexemeSubEntityIdHtmlFormatterTest extends TestCase {
-
-	use HamcrestPHPUnitIntegration;
 
 	/**
 	 * @var EntityTitleLookup|MockObject
@@ -63,13 +60,9 @@ class RedirectedLexemeSubEntityIdHtmlFormatterTest extends TestCase {
 		$formatter = $this->newFormatter();
 		$formattedId = $formatter->formatEntityId( $subEntityId );
 
-		$this->assertThatHamcrest(
-			$formattedId,
-			is( htmlPiece( havingRootElement(
-				both(
-					tagMatchingOutline( '<a href="/Lexeme:' . $expectedUrlSuffix . '"/>' )
-				)->andAlso( havingTextContents( $expectedAnchorText ) )
-			) ) )
+		$this->assertSame(
+			"<a href=\"/Lexeme:$expectedUrlSuffix\">$expectedAnchorText</a>",
+			$formattedId
 		);
 	}
 
@@ -96,13 +89,9 @@ class RedirectedLexemeSubEntityIdHtmlFormatterTest extends TestCase {
 		$formatter = $this->newFormatter();
 		$formattedId = $formatter->formatEntityId( $subEntityId );
 
-		$this->assertThatHamcrest(
-			$formattedId,
-			is( htmlPiece( havingRootElement(
-				both(
-					tagMatchingOutline( '<a href="http://url.for/Lexeme:' . $expectedUrlSuffix . '"/>' )
-				)->andAlso( havingTextContents( $expectedAnchorText ) )
-			) ) )
+		$this->assertSame(
+			"<a href=\"http://url.for/Lexeme:$expectedUrlSuffix\">$expectedAnchorText</a>",
+			$formattedId
 		);
 	}
 

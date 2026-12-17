@@ -32,14 +32,9 @@ class FormsViewTest extends TestCase {
 		$view = $this->newFormsView();
 		$html = $view->getHtml( new FormSet() );
 
-		$this->assertThatHamcrest(
-			$html,
-			is( htmlPiece( havingChild(
-				both( withTagName( 'h2' ) )
-					->andAlso( withAttribute( 'id' )->havingValue( 'forms' ) )
-					->andAlso( havingTextContents( '(wikibaselexeme-header-forms)' ) )
-					) )
-			)
+		$this->assertStringContainsString(
+			'<h2 class="wb-section-heading section-heading" id="forms">(wikibaselexeme-header-forms)</h2>',
+			$html
 		);
 	}
 
@@ -47,12 +42,7 @@ class FormsViewTest extends TestCase {
 		$view = $this->newFormsView();
 		$html = $view->getHtml( new FormSet() );
 
-		$this->assertThatHamcrest(
-			$html,
-			is( htmlPiece( havingChild( tagMatchingOutline(
-				'<div class="wikibase-lexeme-forms">'
-			) ) ) )
-		);
+		$this->assertStringContainsString( '<div class="wikibase-lexeme-forms">', $html );
 	}
 
 	public function testHtmlContainsFormRepresentationWithIdAndLanguage() {
@@ -88,13 +78,7 @@ class FormsViewTest extends TestCase {
 			NewForm::havingId( 'F1' )->build(),
 		] ) );
 
-		$this->assertThatHamcrest(
-			$html,
-			is( htmlPiece(
-				havingChild(
-					havingTextContents( containsString( 'F1' ) )
-			) ) )
-		);
+		$this->assertStringContainsString( '>L1-F1<', $html );
 	}
 
 	public function testHtmlContainsFormGrammaticalFeatures() {
@@ -104,10 +88,7 @@ class FormsViewTest extends TestCase {
 			NewForm::havingGrammaticalFeature( 'Q1' )->build(),
 		] ) );
 
-		$this->assertThatHamcrest(
-			$html,
-			is( htmlPiece( havingChild( havingTextContents( containsString( 'Q1' ) ) ) ) )
-		);
+		$this->assertStringContainsString( '>Q1<', $html );
 	}
 
 	public function testHtmlContainsStatementSection() {
@@ -116,10 +97,7 @@ class FormsViewTest extends TestCase {
 			NewForm::any()->build(),
 		] ) );
 
-		$this->assertThatHamcrest(
-			$html,
-			is( htmlPiece( havingChild( tagMatchingOutline( self::STATEMENT_LIST_HTML ) ) ) )
-		);
+		$this->assertStringContainsString( self::STATEMENT_LIST_HTML, $html );
 	}
 
 	public function testStatementGroupsHaveFormIdPrefix() {

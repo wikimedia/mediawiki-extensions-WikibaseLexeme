@@ -48,12 +48,7 @@ class SensesViewTest extends TestCase {
 		$view = $this->newSensesView();
 		$html = $view->getHtml( new SenseSet( [] ) );
 
-		$this->assertThatHamcrest(
-			$html,
-			is( htmlPiece( havingChild( tagMatchingOutline(
-				'<div class="wikibase-lexeme-senses">'
-			) ) ) )
-		);
+		$this->assertStringContainsString( '<div class="wikibase-lexeme-senses">', $html );
 	}
 
 	public function testHtmlContainsGlossWithId() {
@@ -104,10 +99,7 @@ class SensesViewTest extends TestCase {
 			),
 		] ) );
 
-		$this->assertThatHamcrest(
-			$html,
-			is( htmlPiece( havingChild( tagMatchingOutline( self::STATEMENT_SECTION_HTML ) ) ) )
-		);
+		$this->assertStringContainsString( self::STATEMENT_SECTION_HTML, $html );
 	}
 
 	public function testStatementGroupsHaveSenseIdPrefix() {

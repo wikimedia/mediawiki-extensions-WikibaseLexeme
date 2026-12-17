@@ -224,16 +224,16 @@ class FormIdHtmlFormatterTest extends MediaWikiLangTestCase {
 			$result,
 			is( htmlPiece( havingRootElement(
 				allOf(
-					tagMatchingOutline( '<a href="LOCAL-URL#FORM" title="L999-F666">' ) ),
+					tagMatchingOutline( '<a href="LOCAL-URL#FORM" title="L999-F666">' ),
 					havingChild(
 						both( havingTextContents( $representation1Text ) )
 							->andAlso( tagMatchingOutline( "<span lang='$representation1Language'>" ) )
 					),
-				havingChild(
+					havingChild(
 						both( havingTextContents( $representation2Text ) )
 							->andAlso( tagMatchingOutline( "<span lang='$representation2Language'>" ) )
 					)
-
+				)
 			) ) )
 		);
 		$this->assertEquals(
@@ -257,12 +257,8 @@ class FormIdHtmlFormatterTest extends MediaWikiLangTestCase {
 
 		$formatter = $this->newFormIdHtmlFormatter();
 		$result = $formatter->formatEntityId( $formId );
-		$this->assertThatHamcrest(
-			$result,
-			is( htmlPiece( havingChild(
-				havingTextContents( '<script>alert("hi")</script>' )
-			) ) )
-		);
+		$this->assertStringNotContainsString( '<script>', $result );
+		$this->assertStringContainsString( '&lt;script>alert("hi")&lt;/script>', $result );
 	}
 
 	public function testFormatId_addsIdAndGramaticalFeaturesToTitleAttribute(): void {
@@ -289,11 +285,9 @@ class FormIdHtmlFormatterTest extends MediaWikiLangTestCase {
 		$formatter = $this->newFormIdHtmlFormatter();
 		$result = $formatter->formatEntityId( $formId );
 
-		$this->assertThatHamcrest(
-			$result,
-			is( htmlPiece( havingRootElement(
-				tagMatchingOutline( '<a href="LOCAL-URL#FORM" title="L999-F666: noun, verb">' )
-			) ) )
+		$this->assertStringStartsWith(
+			'<a href="LOCAL-URL#FORM" title="L999-F666: noun, verb">',
+			$result
 		);
 	}
 
