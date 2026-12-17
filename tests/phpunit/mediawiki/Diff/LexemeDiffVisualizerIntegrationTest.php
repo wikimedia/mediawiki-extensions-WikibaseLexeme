@@ -6,6 +6,7 @@ use Diff\DiffOp\Diff\Diff;
 use Diff\DiffOp\DiffOpAdd;
 use Diff\DiffOp\DiffOpChange;
 use Diff\DiffOp\DiffOpRemove;
+use HamcrestPHPUnitIntegration;
 use MediaWiki\Context\RequestContext;
 use Wikibase\DataModel\Entity\EntityIdValue;
 use Wikibase\DataModel\Entity\Item;
@@ -38,6 +39,7 @@ use Wikimedia\ObjectCache\HashBagOStuff;
  * @group medium
  */
 class LexemeDiffVisualizerIntegrationTest extends WikibaseLexemeIntegrationTestCase {
+	use HamcrestPHPUnitIntegration;
 
 	private const LANGUAGE_TRANSLATION_HOOK_NAME = 'LanguageGetTranslatedLanguageNames';
 

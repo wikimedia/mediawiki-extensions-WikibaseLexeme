@@ -283,13 +283,7 @@ class LexemeDiffVisualizerTest extends MediaWikiIntegrationTestCase {
 			] ) ] );
 		$entityContentDiff = new EntityContentDiff( $lexemeDiff, new Diff(), 'lexeme' );
 		$html = $this->getVisualizer()->visualizeEntityContentDiff( $entityContentDiff );
-		$this->assertThatHamcrest(
-			$html,
-			is( htmlPiece( havingChild(
-				both( withTagName( 'tr' ) )->andAlso(
-					havingTextContents( 'SOME_CLAIM_DIFF_ROW' )
-				) ) ) )
-			);
+		$this->assertSame( '<tr>SOME_CLAIM_DIFF_ROW</tr>', $html );
 	}
 
 	public function testGeneratesFormRepresentationHtml() {
@@ -339,13 +333,7 @@ class LexemeDiffVisualizerTest extends MediaWikiIntegrationTestCase {
 			new LexemeDiff(), new Diff( [ 'redirect' => new DiffOpAdd( 'L6427' ) ] ), 'lexeme'
 		);
 		$html = $this->getVisualizer()->visualizeEntityContentDiff( $entityContentDiff );
-		$this->assertThatHamcrest(
-			$html,
-			is( htmlPiece( havingChild( both(
-				withTagName( 'td' ) )->andAlso(
-					havingTextContents( 'redirect' )
-			) ) ) )
-		);
+		$this->assertStringContainsString( '>redirect</td>', $html );
 		$this->assertThatHamcrest(
 			$html,
 			$this->getAddRowHamcrestMatcher( 'L6427' )

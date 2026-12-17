@@ -70,7 +70,7 @@ class FormsView {
 			. htmlspecialchars( $this->textProvider->get( 'wikibaselexeme-header-forms' ) )
 			. '</h2>';
 
-		$html .= '<div class="wikibase-lexeme-forms ">';
+		$html .= '<div class="wikibase-lexeme-forms">';
 		foreach ( $forms->toArray() as $form ) {
 			$html .= $this->getFormHtml( $form );
 		}

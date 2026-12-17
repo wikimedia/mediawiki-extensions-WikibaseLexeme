@@ -81,13 +81,8 @@ class SpecialMergeLexemesTest extends SpecialPageTestBase {
 	public function testSpecialMergeLexemesContainsInputFields() {
 		[ $output ] = $this->executeSpecialPage();
 
-		$this->assertThatHamcrest(
-			$output,
-			is( htmlPiece( both(
-				havingChild( tagMatchingOutline( '<input name="from-id">' ) )
-			)->andAlso( havingChild( tagMatchingOutline( '<input name="to-id">' ) ) )
-			) )
-		);
+		$this->assertStringContainsString( " name='from-id'", $output );
+		$this->assertStringContainsString( " name='to-id'", $output );
 	}
 
 	public function testSuccessMessageShown(): void {
@@ -97,15 +92,7 @@ class SpecialMergeLexemesTest extends SpecialPageTestBase {
 			'success' => '1',
 		] ) );
 
-		$this->assertThatHamcrest(
-			$output,
-			is( htmlPiece( havingChild(
-				both( withTagName( 'p' ) )
-					->andAlso( havingTextContents(
-						containsString( '(wikibase-lexeme-mergelexemes-success: ' )
-					) )
-			) ) )
-		);
+		$this->assertStringContainsString( '<p>(wikibase-lexeme-mergelexemes-success: ', $output );
 	}
 
 	public function testRequestByUserWithoutPermission_accessIsDenied() {
@@ -149,15 +136,7 @@ class SpecialMergeLexemesTest extends SpecialPageTestBase {
 			$this->target->getId()->getSerialization()
 		);
 
-		$this->assertThatHamcrest(
-			$output,
-			is( htmlPiece( havingChild(
-				both( withTagName( 'p' ) )
-					->andAlso( havingTextContents(
-						containsString( '(wikibase-lexeme-mergelexemes-success: ' )
-					) )
-			) ) )
-		);
+		$this->assertStringContainsString( '<p>(wikibase-lexeme-mergelexemes-success: ', $output );
 
 		/** @var Lexeme $postMergeTarget */
 		$postMergeTarget = WikibaseRepo::getEntityLookup()

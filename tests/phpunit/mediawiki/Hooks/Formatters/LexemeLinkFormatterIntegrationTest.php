@@ -2,6 +2,7 @@
 
 namespace Wikibase\Lexeme\Tests\MediaWiki\Hooks\Formatters;
 
+use HamcrestPHPUnitIntegration;
 use Wikibase\Lexeme\Tests\MediaWiki\WikibaseLexemeIntegrationTestCase;
 use Wikibase\Lexeme\Tests\Unit\DataModel\NewLexeme;
 use Wikibase\Repo\Hooks\Formatters\EntityLinkFormatter;
@@ -15,6 +16,7 @@ use Wikibase\Repo\WikibaseRepo;
  * @group Database
  */
 class LexemeLinkFormatterIntegrationTest extends WikibaseLexemeIntegrationTestCase {
+	use HamcrestPHPUnitIntegration;
 
 	public function testLexemeLinkFormatter() {
 		$lemma = 'potato';

@@ -2,7 +2,6 @@
 
 namespace Wikibase\Lexeme\Tests\MediaWiki;
 
-use HamcrestPHPUnitIntegration;
 use MediaWiki\Parser\ParserOutput;
 use MediaWiki\Parser\ParserOutputLinkTypes;
 use Wikibase\DataModel\Entity\EntityDocument;
@@ -12,8 +11,6 @@ use Wikibase\Repo\WikibaseRepo;
  * @license GPL-2.0-or-later
  */
 abstract class WikibaseLexemeIntegrationTestCase extends \MediaWikiLangTestCase {
-
-	use HamcrestPHPUnitIntegration;
 
 	protected function getEntityStore() {
 		return WikibaseRepo::getEntityStore();

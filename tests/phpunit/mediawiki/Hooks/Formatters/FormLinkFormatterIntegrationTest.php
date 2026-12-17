@@ -2,6 +2,7 @@
 
 namespace Wikibase\Lexeme\Tests\MediaWiki\Hooks\Formatters;
 
+use HamcrestPHPUnitIntegration;
 use Wikibase\Lexeme\Domain\Model\FormId;
 use Wikibase\Lexeme\Tests\MediaWiki\WikibaseLexemeIntegrationTestCase;
 use Wikibase\Lexeme\Tests\Unit\DataModel\NewForm;
@@ -18,6 +19,7 @@ use Wikibase\Repo\WikibaseRepo;
  * @group Database
  */
 class FormLinkFormatterIntegrationTest extends WikibaseLexemeIntegrationTestCase {
+	use HamcrestPHPUnitIntegration;
 
 	public function testFormLinkFormatter() {
 		$representation = 'Kartoffel';
