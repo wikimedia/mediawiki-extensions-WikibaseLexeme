@@ -155,8 +155,8 @@ class AddForm extends ApiBase {
 		$flags = $this->buildSaveFlags( $params );
 		$status = $this->saveNewLexemeRevision( $lexeme, $baseRevId, $summary, $flags, $params['tags'] ?: [] );
 
-		if ( !$status->isGood() ) {
-			$this->dieStatus( $status );
+		if ( !$status->isOK() ) {
+			$this->errorReporter->dieStatus( $status, 'failed-save' );
 		}
 
 		$this->fillApiResultFromStatus( $status, $params );

@@ -160,7 +160,7 @@ class EditFormElements extends ApiBase {
 		$status = $this->saveForm( $form, $summaryString, $baseRevId, $params );
 
 		if ( !$status->isOK() ) {
-			$this->dieStatus( $status );
+			$this->errorReporter->dieStatus( $status, 'failed-save' );
 		}
 
 		$this->generateResponse( $form, $status, $params );

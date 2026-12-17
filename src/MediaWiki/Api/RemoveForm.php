@@ -172,7 +172,7 @@ class RemoveForm extends ApiBase {
 		);
 
 		if ( !$status->isOK() ) {
-			$this->dieStatus( $status );
+			$this->errorReporter->dieStatus( $status, 'failed-save' );
 		}
 
 		$this->resultBuilder->addRevisionIdFromStatusToResult( $status, null );

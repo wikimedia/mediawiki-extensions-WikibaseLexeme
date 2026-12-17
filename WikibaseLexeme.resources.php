@@ -196,6 +196,7 @@ return call_user_func( static function () {
 				"wikibase.view.ControllerViewFactory",
 				"wikibase.view.ReadModeViewFactory",
 				"wikibase.api.RepoApi",
+				"wikibase.captcha",
 			],
 		],
 		"wikibase.experts.Lexeme" => $moduleTemplate + [

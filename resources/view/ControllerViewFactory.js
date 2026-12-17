@@ -6,7 +6,8 @@
 		FormChanger = require( '../entityChangers/FormChanger.js' ),
 		SenseChanger = require( '../entityChangers/SenseChanger.js' ),
 		FormSerializer = require( '../serialization/FormSerializer.js' ),
-		SenseSerializer = require( '../serialization/SenseSerializer.js' );
+		SenseSerializer = require( '../serialization/SenseSerializer.js' ),
+		withCaptcha = require( 'wikibase.captcha' ).withCaptcha;
 
 	var SELF = util.inherit(
 		PARENT,
@@ -29,7 +30,7 @@
 		) {
 			var repoConfig = mw.config.get( 'wbRepo' ),
 				repoApiUrl = repoConfig.url + repoConfig.scriptPath + '/api.php';
-			this._api = wb.api.getLocationAgnosticMwApi( repoApiUrl );
+			this._api = withCaptcha( wb.api.getLocationAgnosticMwApi( repoApiUrl ) );
 			this._tags = require( './config.json' ).tags;
 			this._revisionStore = new RevisionStore(
 				entityChangersFactory.getRevisionStore()
@@ -162,7 +163,8 @@
 				),
 				removeCallback.bind( null, formView ),
 				form,
-				startEditingCallback
+				startEditingCallback,
+				true
 			);
 
 		// Empty formviews (added with the "add" button) should start in edit mode
@@ -209,7 +211,8 @@
 				),
 				removeCallback.bind( null, senseView ),
 				sense,
-				startEditingCallback
+				startEditingCallback,
+				true
 			);
 
 		if ( !sense ) {
