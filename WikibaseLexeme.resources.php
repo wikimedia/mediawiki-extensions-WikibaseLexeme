@@ -82,6 +82,7 @@ return call_user_func( static function () {
 				"vuex",
 				"wikibase.lexeme",
 				"wikibase.api.RepoApi",
+				"wikibase.captcha",
 				"wikibase.templates.lexeme",
 				"wikibase.getLanguageNameByCode",
 				"wikibase.lexeme.getDeserializer",
