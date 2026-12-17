@@ -202,10 +202,6 @@
 					error.detailedMessage.includes( 'Some text 1' ),
 					'Detailed message contains text of the first error'
 				);
-				assert.true(
-					error.detailedMessage.includes( 'Some text 2' ),
-					'Detailed message contains text of the second error'
-				);
 			}
 
 			function createError( code, text ) {
@@ -493,11 +489,6 @@
 					error.detailedMessage.includes( 'Some text 1' ),
 					'Detailed message contains text of the first error'
 				);
-				assert.true(
-					error.detailedMessage.includes( 'Some text 2' ),
-					'Detailed message contains text of the second error'
-				);
-
 			}
 
 			function createError( code, text ) {
@@ -551,10 +542,22 @@
 		} catch ( apiError ) {
 			assert.true( apiError instanceof wb.api.RepoApiError, 'Is custom API error' );
 			assert.strictEqual( apiError.code, 'bad', 'Code from API gets set' );
-			assert.strictEqual( apiError.detailedMessage, '<li>foo</li>', 'Message from API gets set and decorated' );
+			assert.strictEqual( apiError.detailedMessage, 'foo', 'Message from API gets set' );
 			assert.strictEqual( apiError.action, 'remove', 'Action that failed gets set' );
 
 		}
+	} );
+
+	QUnit.test( 'Save fails with a captcha - passes the captcha error code', function ( assert ) {
+		var api = {
+			post: () => $.Deferred().reject( 'captcha-failed', { textStatus: 'captcha-failed', exception: 'closed' } )
+		};
+		var changer = new FormChanger( api, revisionStore, 'L1', {} );
+
+		assert.rejects(
+			changer.save( new Form( null, null, [] ) ),
+			( error ) => error.code === 'captcha-failed'
+		);
 	} );
 
 }( wikibase ) );

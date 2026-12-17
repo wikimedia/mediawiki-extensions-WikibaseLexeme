@@ -183,7 +183,7 @@ class EditSenseElements extends ApiBase {
 		$status = $this->saveSense( $sense, $summaryString, $baseRevId, $params );
 
 		if ( !$status->isOK() ) {
-			$this->dieStatus( $status );
+			$this->errorReporter->dieStatus( $status, 'failed-save' );
 		}
 
 		$this->generateResponse( $sense, $status, $params );

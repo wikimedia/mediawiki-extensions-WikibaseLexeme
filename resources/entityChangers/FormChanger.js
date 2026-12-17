@@ -143,7 +143,7 @@
 				self.formData = self.formSerializer.serialize( form );
 				return self._handleTempUserAndCreateSavedValueResult( form, data );
 			} ).catch( function ( code, response ) {
-				throw convertPlainTextErrorsToRepoApiError( response.errors, 'save' );
+				throw wb.api.RepoApiError.newFromApiResponse( response, 'save' );
 			} );
 		},
 
@@ -166,7 +166,7 @@
 				self.formData = self.formSerializer.serialize( form );
 				return self._handleTempUserAndCreateSavedValueResult( form, data );
 			} ).catch( function ( code, response ) {
-				throw convertPlainTextErrorsToRepoApiError( response.errors, 'save' );
+				throw wb.api.RepoApiError.newFromApiResponse( response, 'save' );
 			} );
 		},
 
@@ -185,7 +185,7 @@
 				.then( function ( data ) {
 					deferred.resolve( self._handleTempUserAndCreateSavedValueResult( null, data ) );
 				}, function ( code, response ) {
-					deferred.reject( convertPlainTextErrorsToRepoApiError( response.errors, 'remove' ) );
+					deferred.reject( wb.api.RepoApiError.newFromApiResponse( response, 'remove' ) );
 				} );
 
 			return deferred;
@@ -219,27 +219,6 @@
 			return result;
 		}
 	} );
-
-	function convertPlainTextErrorsToRepoApiError( errors, action ) {
-		var $ul = $( '<ul>' );
-
-		var code = '';
-		errors.forEach( function ( e ) {
-			if ( !code ) {
-				code = e.code;
-			}
-
-			var $li = $( '<li>' ).text( e[ '*' ] );
-			$ul.append( $li );
-		} );
-
-		return new wb.api.RepoApiError(
-			code,
-			$ul.html(),
-			[],
-			action
-		);
-	}
 
 	module.exports = SELF;
 

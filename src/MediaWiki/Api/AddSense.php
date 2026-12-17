@@ -234,8 +234,8 @@ class AddSense extends ApiBase {
 			$this->dieWithException( new RuntimeException( 'Edit conflict: ' . $exception->getMessage() ) );
 		}
 
-		if ( !$status->isGood() ) {
-			$this->dieStatus( $status );
+		if ( !$status->isOK() ) {
+			$this->errorReporter->dieStatus( $status, 'failed-save' );
 		}
 
 		$entityRevision = $status->getRevision();

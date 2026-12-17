@@ -54,7 +54,7 @@ class ApiUserBlockedTest extends WikibaseLexemeApiTestCase {
 					],
 				] ),
 			],
-			[ 'blocked', 'permissionserrors' ],
+			[ 'blocked', 'permissionserrors', 'failed-save' ],
 		];
 
 		yield [
@@ -63,7 +63,7 @@ class ApiUserBlockedTest extends WikibaseLexemeApiTestCase {
 				'lexemeId' => 'L1',
 				'data' => '{"glosses":{"en":{"value":"Some text value","language":"en"}}}',
 			],
-			[ 'blocked', 'permissionserrors' ],
+			[ 'blocked', 'permissionserrors', 'failed-save' ],
 		];
 
 		yield [
@@ -72,7 +72,7 @@ class ApiUserBlockedTest extends WikibaseLexemeApiTestCase {
 				'formId' => 'L1-F1',
 				'data' => '{"a": "b"}',
 			],
-			[ 'blocked', 'permissionserrors' ],
+			[ 'blocked', 'permissionserrors', 'failed-save' ],
 		];
 
 		yield [
@@ -81,7 +81,7 @@ class ApiUserBlockedTest extends WikibaseLexemeApiTestCase {
 				'senseId' => 'L1-S1',
 				'data' => '{"a": "b"}',
 			],
-			[ 'blocked', 'permissionserrors' ],
+			[ 'blocked', 'permissionserrors', 'failed-save' ],
 		];
 
 		yield [
@@ -98,7 +98,7 @@ class ApiUserBlockedTest extends WikibaseLexemeApiTestCase {
 			[
 				'id' => 'L1-F1',
 			],
-			[ 'blocked', 'permissionserrors' ],
+			[ 'blocked', 'permissionserrors', 'failed-save' ],
 		];
 
 		yield [
@@ -106,7 +106,7 @@ class ApiUserBlockedTest extends WikibaseLexemeApiTestCase {
 			[
 				'id' => 'L1-S1',
 			],
-			[ 'blocked', 'permissionserrors' ],
+			[ 'blocked', 'permissionserrors', 'failed-save' ],
 		];
 	}
 
