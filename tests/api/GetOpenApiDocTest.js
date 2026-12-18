@@ -2,7 +2,7 @@
 
 const { assert } = require( 'api-testing' );
 const { expect } = require( './helpers/chaiHelper' );
-const { RequestBuilder } = require( './helpers/RequestBuilder' );
+const { RequestBuilder } = require( '../../../Wikibase/repo/rest-api/tests/mocha/helpers/RequestBuilder' );
 
 const committedFragment = require( '../../src/MediaWiki/RestApi/specs/openapi.fragment.dereferenced.json' );
 

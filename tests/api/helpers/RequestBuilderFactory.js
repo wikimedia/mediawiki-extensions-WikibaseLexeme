@@ -1,6 +1,6 @@
 'use strict';
 
-const { RequestBuilder } = require( './RequestBuilder' );
+const { RequestBuilder } = require( '../../../../Wikibase/repo/rest-api/tests/mocha/helpers/RequestBuilder' );
 
 module.exports = {
 	newGetLexemeRequestBuilder( lexemeId ) {
