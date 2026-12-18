@@ -2,7 +2,6 @@
 
 namespace Wikibase\Lexeme\Tests\MediaWiki\Hooks\Formatters;
 
-use HamcrestPHPUnitIntegration;
 use Wikibase\Lexeme\Tests\MediaWiki\WikibaseLexemeIntegrationTestCase;
 use Wikibase\Lexeme\Tests\Unit\DataModel\NewLexeme;
 use Wikibase\Repo\Hooks\Formatters\EntityLinkFormatter;
@@ -16,7 +15,6 @@ use Wikibase\Repo\WikibaseRepo;
  * @group Database
  */
 class LexemeLinkFormatterIntegrationTest extends WikibaseLexemeIntegrationTestCase {
-	use HamcrestPHPUnitIntegration;
 
 	public function testLexemeLinkFormatter() {
 		$lemma = 'potato';
@@ -27,16 +25,14 @@ class LexemeLinkFormatterIntegrationTest extends WikibaseLexemeIntegrationTestCa
 			->build();
 		$this->saveEntity( $lexeme );
 
-		$this->assertThatHamcrest(
-			$this->getLinkFormatter( $lexeme->getType() )->getHtml( $lexeme->getId() ),
-			is( htmlPiece( both( havingChild( allOf(
-				withTagName( 'span' ),
-				withAttribute( 'lang' )->havingValue( $lemmaLanguage ),
-				withAttribute( 'dir' )->havingValue( 'ltr' ),
-				havingTextContents( $lemma )
-			) ) )->andAlso(
-				havingChild( havingTextContents( containsString( $lexemeId ) ) )
-			) ) )
+		$html = $this->getLinkFormatter( $lexeme->getType() )->getHtml( $lexeme->getId() );
+		$this->assertStringContainsString(
+			"<span class=\"mw-content-ltr\" dir=\"ltr\" lang=\"$lemmaLanguage\">$lemma</span>",
+			$html
+		);
+		$this->assertStringContainsString(
+			"<span class=\"wb-itemlink-id\">($lexemeId)</span>",
+			$html
 		);
 	}
 

@@ -4,7 +4,6 @@ declare( strict_types = 1 );
 
 namespace Wikibase\Lexeme\Tests\MediaWiki\Formatters;
 
-use HamcrestPHPUnitIntegration;
 use InvalidArgumentException;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Title\Title;
@@ -30,8 +29,6 @@ use Wikibase\View\LocalizedTextProvider;
  * @license GPL-2.0-or-later
  */
 class FormIdHtmlFormatterTest extends MediaWikiLangTestCase {
-
-	use HamcrestPHPUnitIntegration;
 
 	private const REPRESENTATION_SEPARATOR = '-S-';
 
@@ -175,17 +172,10 @@ class FormIdHtmlFormatterTest extends MediaWikiLangTestCase {
 		$formatter = $this->newFormIdHtmlFormatter();
 		$result = $formatter->formatEntityId( $formId );
 
-		$this->assertThatHamcrest(
-			$result,
-			is( htmlPiece( havingRootElement(
-				both( tagMatchingOutline( '<a href="LOCAL-URL#FORM" title="L999-F666">' ) )
-					->andAlso( havingChild(
-						both( havingTextContents( $representationText ) )
-							->andAlso( tagMatchingOutline(
-								"<span lang='$langAttr' dir='$dirAttr'>"
-							) )
-					) )
-			) ) )
+		$this->assertSame(
+			"<a href=\"LOCAL-URL#FORM\" title=\"$formId\">" .
+			"<span lang=\"$langAttr\" dir=\"$dirAttr\">$representationText</span></a>",
+			$result
 		);
 	}
 
@@ -220,25 +210,12 @@ class FormIdHtmlFormatterTest extends MediaWikiLangTestCase {
 		$formatter = $this->newFormIdHtmlFormatter();
 		$result = $formatter->formatEntityId( $formId );
 
-		$this->assertThatHamcrest(
-			$result,
-			is( htmlPiece( havingRootElement(
-				allOf(
-					tagMatchingOutline( '<a href="LOCAL-URL#FORM" title="L999-F666">' ),
-					havingChild(
-						both( havingTextContents( $representation1Text ) )
-							->andAlso( tagMatchingOutline( "<span lang='$representation1Language'>" ) )
-					),
-					havingChild(
-						both( havingTextContents( $representation2Text ) )
-							->andAlso( tagMatchingOutline( "<span lang='$representation2Language'>" ) )
-					)
-				)
-			) ) )
-		);
-		$this->assertEquals(
-			$representation1Text . self::REPRESENTATION_SEPARATOR . $representation2Text,
-			strip_tags( $result )
+		$this->assertSame(
+			"<a href=\"LOCAL-URL#FORM\" title=\"$formId\">" .
+			"<span lang=\"$representation1Language\" dir=\"ltr\">$representation1Text</span>" .
+			self::REPRESENTATION_SEPARATOR .
+			"<span lang=\"$representation2Language\" dir=\"ltr\">$representation2Text</span></a>",
+			$result
 		);
 	}
 
