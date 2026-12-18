@@ -53,7 +53,9 @@ class EditMetadataRequestValidatorTest extends MediaWikiUnitTestCase {
 	private function newValidator(): EditMetadataRequestValidator {
 		return new EditMetadataRequestValidator(
 			new class( [ self::ALLOWED_TAG ] ) implements TagsRetriever {
-				public function __construct( private array $allowedTags ) {
+				public function __construct(
+					private readonly array $allowedTags,
+				) {
 				}
 
 				public function getAllowedTags(): array {

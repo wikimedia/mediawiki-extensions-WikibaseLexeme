@@ -118,7 +118,9 @@ class SenseValidatorTest extends MediaWikiUnitTestCase {
 			new LexemeTermsRequestValidator(
 				new LexemeTermsValidator(
 					new class( self::VALID_LANGUAGE_CODES ) implements LexemeTermLanguageCodeValidator {
-						public function __construct( private array $validLanguageCodes ) {
+						public function __construct(
+							private readonly array $validLanguageCodes,
+						) {
 						}
 
 						public function isValid( string $languageCode ): bool {

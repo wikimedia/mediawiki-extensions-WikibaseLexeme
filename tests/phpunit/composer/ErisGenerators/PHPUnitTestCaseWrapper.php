@@ -18,13 +18,9 @@ class PHPUnitTestCaseWrapper {
 		seedingRandomNumberGeneration as private traitSeedingRandomNumberGeneration;
 	}
 
-	/**
-	 * @var TestCase
-	 */
-	private $testCase;
-
-	public function __construct( TestCase $testCase ) {
-		$this->testCase = $testCase;
+	public function __construct(
+		private readonly TestCase $testCase,
+	) {
 	}
 
 	/** @inheritDoc */
