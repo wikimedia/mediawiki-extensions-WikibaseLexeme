@@ -40,19 +40,13 @@ class ResultBuilderLexemeTest extends MediaWikiIntegrationTestCase {
 	/**
 	 * Removes all metadata keys as recognised by the MW Api.
 	 * These all start with a '_' character.
-	 *
-	 * @param array $array
-	 *
-	 * @return array
 	 */
-	private static function removeMetaData( array $array ) {
+	private static function removeMetaData( array $array ): array {
 		foreach ( $array as $key => &$value ) {
-			if ( is_string( $key ) && $key[0] === '_' ) {
+			if ( is_string( $key ) && str_starts_with( $key, '_' ) ) {
 				unset( $array[$key] );
-			} else {
-				if ( is_array( $value ) ) {
-					$value = self::removeMetaData( $value );
-				}
+			} elseif ( is_array( $value ) ) {
+				$value = self::removeMetaData( $value );
 			}
 		}
 		return $array;
@@ -115,9 +109,9 @@ class ResultBuilderLexemeTest extends MediaWikiIntegrationTestCase {
 					'lastrevid' => 33,
 					'modified' => '2020-11-26T20:29:23Z',
 					'claims' => [
-						'_element' => 'property',
-						'_type' => 'kvp',
-						'_kvpkeyname' => 'id',
+						ApiResult::META_INDEXED_TAG_NAME => 'property',
+						ApiResult::META_TYPE => 'kvp',
+						ApiResult::META_KVP_KEY_NAME => 'id',
 					],
 					'nextFormId' => 2,
 					'nextSenseId' => 1,
@@ -159,16 +153,16 @@ class ResultBuilderLexemeTest extends MediaWikiIntegrationTestCase {
 													'property' => 'P65',
 													'datatype' => 'DtIdFor_P65',
 												],
-												'_element' => 'qualifiers',
+												ApiResult::META_INDEXED_TAG_NAME => 'qualifiers',
 											],
-											'_type' => 'kvp',
-											'_kvpkeyname' => 'id',
-											'_element' => 'property',
+											ApiResult::META_TYPE => 'kvp',
+											ApiResult::META_KVP_KEY_NAME => 'id',
+											ApiResult::META_INDEXED_TAG_NAME => 'property',
 										],
 										'rank' => 'normal',
 										'qualifiers-order' => [
 											'P65',
-											'_element' => 'property',
+											ApiResult::META_INDEXED_TAG_NAME => 'property',
 										],
 										'references' => [
 											[
@@ -180,7 +174,7 @@ class ResultBuilderLexemeTest extends MediaWikiIntegrationTestCase {
 															'property' => 'P65',
 															'datatype' => 'DtIdFor_P65',
 														],
-														'_element' => 'snak',
+														ApiResult::META_INDEXED_TAG_NAME => 'snak',
 													],
 													'P68' => [
 														[
@@ -188,41 +182,41 @@ class ResultBuilderLexemeTest extends MediaWikiIntegrationTestCase {
 															'property' => 'P68',
 															'datatype' => 'DtIdFor_P68',
 														],
-														'_element' => 'snak',
+														ApiResult::META_INDEXED_TAG_NAME => 'snak',
 													],
-													'_type' => 'kvp',
-													'_kvpkeyname' => 'id',
-													'_element' => 'property',
+													ApiResult::META_TYPE => 'kvp',
+													ApiResult::META_KVP_KEY_NAME => 'id',
+													ApiResult::META_INDEXED_TAG_NAME => 'property',
 												],
 												'snaks-order' => [
 													'P65',
 													'P68',
-													'_element' => 'property',
+													ApiResult::META_INDEXED_TAG_NAME => 'property',
 												],
 											],
-											'_element' => 'reference',
+											ApiResult::META_INDEXED_TAG_NAME => 'reference',
 										],
 									],
-									'_element' => 'claim',
+									ApiResult::META_INDEXED_TAG_NAME => 'claim',
 								],
-								'_type' => 'kvp',
-								'_kvpkeyname' => 'id',
-								'_element' => 'property',
+								ApiResult::META_TYPE => 'kvp',
+								ApiResult::META_KVP_KEY_NAME => 'id',
+								ApiResult::META_INDEXED_TAG_NAME => 'property',
 							],
 						],
 					],
 				],
-				'_element' => 'entity',
-				'_type' => 'kvp',
-				'_kvpkeyname' => 'id',
-				'_kvpmerge' => true,
+				ApiResult::META_INDEXED_TAG_NAME => 'entity',
+				ApiResult::META_TYPE => 'kvp',
+				ApiResult::META_KVP_KEY_NAME => 'id',
+				ApiResult::META_KVP_MERGE => true,
 			],
-			'_type' => 'assoc',
+			ApiResult::META_TYPE => 'assoc',
 		];
 
 		$expectedNoMetaData = self::removeMetaData( $expected );
 		// The api always starts with this
-		$expectedNoMetaData['_type'] = 'assoc';
+		ApiResult::setArrayType( $expectedNoMetaData, 'assoc' );
 
 		return [
 			[ false, $expectedNoMetaData ],
