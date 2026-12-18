@@ -38,7 +38,7 @@ abstract class WikibaseLexemeAbstractEntityLibrary
 		return $this->entityIdParser;
 	}
 
-	public function addAllUsage( string $prefixedEntityId ) {
+	protected function addAllUsage( string $prefixedEntityId ) {
 		$entityId = $this->getEntityIdParser()->parse( $prefixedEntityId );
 		if ( $entityId instanceof LexemeSubEntityId ) {
 			$this->getUsageAccumulator()->addAllUsage( $entityId->getLexemeId() );

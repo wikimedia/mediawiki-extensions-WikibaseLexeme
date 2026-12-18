@@ -17,7 +17,7 @@ class WikibaseLexemeEntityFormLibrary extends WikibaseLexemeAbstractEntityLibrar
 		// They are member functions on a Lua table which is private to the module, thus
 		// these can't be called from user code, unless explicitly exposed in Lua.
 		$lib = [
-			'addAllUsage' => [ $this, 'addAllUsage' ],
+			'addAllUsage' => $this->addAllUsage( ... ),
 		];
 
 		return $this->getEngine()->registerInterface(

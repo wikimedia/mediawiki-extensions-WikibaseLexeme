@@ -31,7 +31,7 @@ class LexemeTermFormatter {
 		return implode(
 			$this->separator,
 			array_map(
-				[ $this, 'getTermHtml' ],
+				$this->getTermHtml( ... ),
 				iterator_to_array( $terms->getIterator() )
 			)
 		);
