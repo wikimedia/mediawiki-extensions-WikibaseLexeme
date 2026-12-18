@@ -2,7 +2,6 @@
 
 namespace Wikibase\Lexeme\Tests\MediaWiki\Hooks\Formatters;
 
-use HamcrestPHPUnitIntegration;
 use InvalidArgumentException;
 use MediaWiki\MediaWikiServices;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -24,8 +23,6 @@ use Wikimedia\HtmlArmor\HtmlArmor;
  * @license GPL-2.0-or-later
  */
 class FormLinkFormatterTest extends TestCase {
-
-	use HamcrestPHPUnitIntegration;
 
 	/** @var MockObject|EntityLookup */
 	private $entityLookup;
@@ -55,19 +52,9 @@ class FormLinkFormatterTest extends TestCase {
 
 		$formatter = $this->newFormatter();
 
-		$this->assertThatHamcrest(
-			$formatter->getHtml( $form->getId() ),
-			is( htmlPiece(
-				havingRootElement( allOf(
-					tagMatchingOutline( '<span lang="en"></span>' ),
-					havingChild( both( tagMatchingOutline( '<span id="representationText">' ) )
-						->andAlso( havingTextContents( $representationText ) ) ),
-					havingTextContents( equalToIgnoringWhiteSpace(
-						$representationText . $form->getId()->getSerialization()
-					) )
-				) )
-			) )
-		);
+		$id = $form->getId();
+		$html = $formatter->getHtml( $id );
+		$this->assertSame( "<span lang=\"en\">$representationHtml$id</span>", $html );
 	}
 
 	public function testGivenNonFormId_getHtmlThrowsException() {

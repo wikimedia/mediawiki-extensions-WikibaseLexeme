@@ -2,7 +2,6 @@
 
 namespace Wikibase\Lexeme\Tests\MediaWiki\View;
 
-use HamcrestPHPUnitIntegration;
 use PHPUnit\Framework\TestCase;
 use Wikibase\DataModel\Entity\EntityId;
 use Wikibase\DataModel\Services\EntityId\EntityIdFormatter;
@@ -23,8 +22,6 @@ use Wikibase\View\StatementGroupListView;
  * @author Thiemo Kreuz
  */
 class FormsViewTest extends TestCase {
-
-	use HamcrestPHPUnitIntegration;
 
 	private const STATEMENT_LIST_HTML = '<div class="statement-list"></div>';
 
@@ -53,22 +50,13 @@ class FormsViewTest extends TestCase {
 				->build(),
 		] ) );
 
-		$this->assertThatHamcrest(
-			$html,
-			is( htmlPiece(
-				both( havingChild(
-					allOf(
-						tagMatchingOutline(
-							'<span class="representation-widget_representation-value" lang="en"/>'
-						),
-						havingTextContents( containsString( 'FORM_REPRESENTATION' ) )
-					) ) )
-				->andAlso( havingChild(
-					allOf(
-						withClass( 'representation-widget_representation-language' ),
-						havingTextContents( containsString( 'en' ) )
-					)
-				) ) ) )
+		$this->assertMatchesRegularExpression(
+			'/<span class="representation-widget_representation-value" lang="en">\s*FORM_REPRESENTATION\s*<\/span>/',
+			$html
+		);
+		$this->assertMatchesRegularExpression(
+			'/<span class="representation-widget_representation-language">\s*en\s*<\/span>/',
+			$html
 		);
 	}
 
@@ -153,9 +141,9 @@ class FormsViewTest extends TestCase {
 
 		$html = $formsView->getHtml( new FormSet( [ $form ] ) );
 
-		$this->assertThatHamcrest(
-			$html,
-			stringContainsInOrder( 'Q5', 'Q4', 'Q8' )
+		$this->assertStringContainsString(
+			'<span>Q5</span>(comma-separator)<span>Q4</span>(comma-separator)<span>Q8</span>',
+			$html
 		);
 	}
 

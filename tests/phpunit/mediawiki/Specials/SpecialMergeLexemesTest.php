@@ -3,7 +3,6 @@
 namespace Wikibase\Lexeme\Tests\MediaWiki\Specials;
 
 use Exception;
-use HamcrestPHPUnitIntegration;
 use MediaWiki\Exception\PermissionsError;
 use MediaWiki\Language\RawMessage;
 use MediaWiki\MainConfigNames;
@@ -37,7 +36,6 @@ use Wikibase\Repo\WikibaseRepo;
  * @license GPL-2.0-or-later
  */
 class SpecialMergeLexemesTest extends SpecialPageTestBase {
-	use HamcrestPHPUnitIntegration;
 	use TempUserTestTrait;
 
 	private const TAGS = [ 'mw-replace' ];
@@ -303,14 +301,8 @@ class SpecialMergeLexemesTest extends SpecialPageTestBase {
 		);
 	}
 
-	private function assertShowsErrorWithMessage( $output, $string ) {
-		$this->assertThatHamcrest(
-			$output,
-			is( htmlPiece( havingChild(
-				both( tagMatchingOutline( '<p class="error">' ) )
-					->andAlso( havingTextContents( $string ) )
-			) ) )
-		);
+	private function assertShowsErrorWithMessage( string $output, string $string ): void {
+		$this->assertStringContainsString( "<p class=\"error\">$string</p>", $output );
 	}
 
 	/**

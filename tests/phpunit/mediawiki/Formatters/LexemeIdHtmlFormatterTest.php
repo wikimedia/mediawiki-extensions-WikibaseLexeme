@@ -2,7 +2,6 @@
 
 namespace Wikibase\Lexeme\Tests\MediaWiki\Formatters;
 
-use HamcrestPHPUnitIntegration;
 use MediaWiki\Title\Title;
 use PHPUnit\Framework\TestCase;
 use Wikibase\DataModel\Entity\ItemId;
@@ -22,8 +21,6 @@ use Wikibase\View\DummyLocalizedTextProvider;
  * @license GPL-2.0-or-later
  */
 class LexemeIdHtmlFormatterTest extends TestCase {
-
-	use HamcrestPHPUnitIntegration;
 
 	private const SINGLE_LEMMA_LEXEME_ID = 'L313';
 	private const MULTIPLE_LEMMA_LEXEME_ID = 'L323';
@@ -47,12 +44,9 @@ class LexemeIdHtmlFormatterTest extends TestCase {
 		$formatter = $this->newFormatter();
 		$formattedId = $formatter->formatEntityId( new LexemeId( self::SINGLE_LEMMA_LEXEME_ID ) );
 
-		$this->assertThatHamcrest(
-			$formattedId,
-			is( htmlPiece( havingRootElement(
-				both( withTagName( 'a' ) )
-					->andAlso( havingTextContents( containsString( self::LEMMA ) ) )
-			) ) )
+		$this->assertStringEndsWith(
+			'<span lang="en">' . self::LEMMA . '</span></a>',
+			$formattedId
 		);
 	}
 
@@ -64,11 +58,9 @@ class LexemeIdHtmlFormatterTest extends TestCase {
 		$formatter = $this->newFormatter();
 		$formattedId = $formatter->formatEntityId( new LexemeId( self::SINGLE_LEMMA_LEXEME_ID ) );
 
-		$this->assertThatHamcrest(
-			$formattedId,
-			is( htmlPiece(
-				havingChild( tagMatchingOutline( '<span lang="' . $langAttr . '"/>' ) ) )
-			)
+		$this->assertStringEndsWith(
+			"<span lang=\"$langAttr\">" . self::LEMMA . '</span></a>',
+			$formattedId
 		);
 	}
 
@@ -81,11 +73,9 @@ class LexemeIdHtmlFormatterTest extends TestCase {
 		$formatter = $this->newFormatter();
 		$formattedId = $formatter->formatEntityId( new LexemeId( self::SINGLE_LEMMA_LEXEME_ID ) );
 
-		$this->assertThatHamcrest(
-			$formattedId,
-			is( htmlPiece( havingRootElement(
-				tagMatchingOutline( '<a href="http://url.for/Lexeme:L313"/>' )
-			) ) )
+		$this->assertStringStartsWith(
+			'<a href="http://url.for/Lexeme:' . self::SINGLE_LEMMA_LEXEME_ID . '"',
+			$formattedId
 		);
 	}
 
@@ -93,15 +83,11 @@ class LexemeIdHtmlFormatterTest extends TestCase {
 		$formatter = $this->newFormatter();
 		$formattedId = $formatter->formatEntityId( new LexemeId( self::SINGLE_LEMMA_LEXEME_ID ) );
 
-		$this->assertThatHamcrest(
-			$formattedId,
-			is( htmlPiece( havingRootElement(
-				tagMatchingOutline(
-					'<a title="(wikibaselexeme-lexeme-link-title: L313, ' .
-					'(wikibaselexeme-presentation-lexeme-secondary-label: English, noun)' .
-					')"/>'
-				)
-			) ) )
+		$this->assertStringContainsString(
+			'title="(wikibaselexeme-lexeme-link-title: ' . self::SINGLE_LEMMA_LEXEME_ID .
+			', (wikibaselexeme-presentation-lexeme-secondary-label: ' .
+			self::LANGUAGE . ', ' . self::LEXICAL_CATEGORY . '))"',
+			$formattedId
 		);
 	}
 
@@ -109,18 +95,11 @@ class LexemeIdHtmlFormatterTest extends TestCase {
 		$formatter = $this->newFormatter();
 		$formattedId = $formatter->formatEntityId( new LexemeId( self::MULTIPLE_LEMMA_LEXEME_ID ) );
 
-		$this->assertThatHamcrest(
-			$formattedId,
-			is( htmlPiece( havingRootElement(
-				both( withTagName( 'a' ) )
-					->andAlso( havingTextContents( allOf(
-						containsString( self::LEMMA ),
-						containsString(
-							'(wikibaselexeme-presentation-lexeme-display-label-separator-multiple-lemma)'
-						),
-						containsString( self::OTHER_LEMMA )
-					) ) )
-			) ) )
+		$this->assertStringContainsString(
+			'<span lang="en">' . self::LEMMA . '</span>' .
+			'<span>(wikibaselexeme-presentation-lexeme-display-label-separator-multiple-lemma)</span>' .
+			'<span lang="en-foo">' . self::OTHER_LEMMA . '</span>',
+			$formattedId
 		);
 	}
 
@@ -128,11 +107,9 @@ class LexemeIdHtmlFormatterTest extends TestCase {
 		$formatter = $this->newFormatter();
 		$formattedId = $formatter->formatEntityId( new LexemeId( 'L314' ) );
 
-		$this->assertThatHamcrest(
-			$formattedId,
-			is( htmlPiece(
-					havingChild( tagMatchingOutline( '<span class="wb-entity-undefinedinfo" />' ) ) )
-			)
+		$this->assertStringStartsWith(
+			'L314 <span class="wb-entity-undefinedinfo">',
+			$formattedId
 		);
 	}
 
@@ -150,15 +127,11 @@ class LexemeIdHtmlFormatterTest extends TestCase {
 			)
 		);
 
-		$this->assertThatHamcrest(
-			$formatter->formatEntityId( new LexemeId( self::SINGLE_LEMMA_LEXEME_ID ) ),
-			is( htmlPiece( havingRootElement(
-				both( tagMatchingOutline(
-						'<a title="(wikibaselexeme-lexeme-link-title: L313, ' .
-						'(wikibaselexeme-presentation-lexeme-secondary-label: Q100, Q200)' .
-						')"/>' )
-				)->andAlso( havingTextContents( containsString( self::LEMMA ) ) )
-			) ) )
+		$html = $formatter->formatEntityId( new LexemeId( self::SINGLE_LEMMA_LEXEME_ID ) );
+		$this->assertStringContainsString(
+			'(wikibaselexeme-presentation-lexeme-secondary-label: ' .
+			self::LANGUAGE_ID . ', ' . self::LEXICAL_CATEGORY_ID . ')',
+			$html
 		);
 	}
 

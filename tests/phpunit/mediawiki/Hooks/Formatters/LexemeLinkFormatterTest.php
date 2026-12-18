@@ -2,7 +2,6 @@
 
 namespace Wikibase\Lexeme\Tests\MediaWiki\Hooks\Formatters;
 
-use HamcrestPHPUnitIntegration;
 use MediaWiki\MediaWikiServices;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -30,8 +29,6 @@ use Wikimedia\HtmlArmor\HtmlArmor;
  * @license GPL-2.0-or-later
  */
 class LexemeLinkFormatterTest extends TestCase {
-
-	use HamcrestPHPUnitIntegration;
 
 	/** @var MockObject|EntityLookup */
 	private $entityLookup;
@@ -74,14 +71,8 @@ class LexemeLinkFormatterTest extends TestCase {
 
 		$formatter = $this->newFormatter();
 
-		$this->assertThatHamcrest( $formatter->getHtml( new LexemeId( 'L2' ) ),
-			is( htmlPiece(
-				havingRootElement(
-					both( tagMatchingOutline( '<span lang="en"></span>' ) )
-						->andAlso( havingTextContents( equalToIgnoringWhiteSpace( $lemmaHtml . 'L2' ) ) )
-				)
-			) )
-		);
+		$html = $formatter->getHtml( new LexemeId( 'L2' ) );
+		$this->assertSame( "<span lang=\"en\">{$lemmaHtml}L2</span>", $html );
 	}
 
 	public function testGivenLexemeDoesNotExist_formatsWithoutLemmas() {
