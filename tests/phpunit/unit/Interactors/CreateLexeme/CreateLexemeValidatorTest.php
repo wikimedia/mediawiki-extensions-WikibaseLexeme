@@ -250,7 +250,9 @@ class CreateLexemeValidatorTest extends MediaWikiUnitTestCase {
 		return new CreateLexemeValidator(
 			new LexemeTermsValidator(
 				new class( self::VALID_LANGUAGE_CODES ) implements LexemeTermLanguageCodeValidator {
-					public function __construct( private array $validLanguageCodes ) {
+					public function __construct(
+						private readonly array $validLanguageCodes
+					) {
 					}
 
 					public function isValid( string $languageCode ): bool {
@@ -261,7 +263,9 @@ class CreateLexemeValidatorTest extends MediaWikiUnitTestCase {
 			),
 			new ItemIdValidator(
 				new class( self::EXISTING_ITEM_IDS ) implements ItemExistenceChecker {
-					public function __construct( private array $existingItemIds ) {
+					public function __construct(
+						private readonly array $existingItemIds,
+					) {
 					}
 
 					public function exists( ItemId $itemId ): bool {

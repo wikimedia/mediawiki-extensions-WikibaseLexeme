@@ -11,11 +11,6 @@ use Eris\Generator\GeneratedValueSingle;
 class CartesianProduct {
 
 	/**
-	 * @var GeneratedValueOptions[]
-	 */
-	private $generatedValues;
-
-	/**
 	 * @param array ...$args an array of GeneratedValueSingle | GeneratedValueOptions
 	 *
 	 * @return self
@@ -40,8 +35,12 @@ class CartesianProduct {
 		return new self( $resultingValues );
 	}
 
-	private function __construct( array $generatedValues ) {
-		$this->generatedValues = $generatedValues;
+	/**
+	 * @param GeneratedValueOptions[] $generatedValues
+	 */
+	private function __construct(
+		private readonly array $generatedValues,
+	) {
 	}
 
 	public function map( callable $fn, string $generatorName = 'CartesianProduct' ): GeneratedValueOptions {
