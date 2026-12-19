@@ -4,7 +4,6 @@ declare( strict_types = 1 );
 
 namespace Wikibase\Lexeme\Tests\MediaWiki\Formatters;
 
-use HamcrestPHPUnitIntegration;
 use InvalidArgumentException;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Title\Title;
@@ -33,8 +32,6 @@ use Wikibase\View\DummyLocalizedTextProvider;
  * @license GPL-2.0-or-later
  */
 class SenseIdHtmlFormatterTest extends MediaWikiLangTestCase {
-
-	use HamcrestPHPUnitIntegration;
 
 	private function getMockTitleLookup( SenseId $expectedSenseId ): EntityTitleLookup {
 		$title = $this->createMock( Title::class );
@@ -175,25 +172,17 @@ class SenseIdHtmlFormatterTest extends MediaWikiLangTestCase {
 
 		$result = $formatter->formatEntityId( $senseId );
 
-		$this->assertThatHamcrest(
-			$result,
-			is( htmlPiece( havingDirectChild( allOf(
-				tagMatchingOutline( '<a href="LOCAL-URL#SENSE">' ),
-				havingChild(
-					both( tagMatchingOutline(
-						"<span lang='$langAttr' dir='$dirAttr'>"
-					) )->andAlso(
-						havingTextContents( $glossText )
-					)
-				),
-				havingChild(
-					both( tagMatchingOutline(
-						"<span lang='$langAttr' dir='$dirAttr'>"
-					) )->andAlso(
-						havingTextContents( $lemmaText )
-					)
-				)
-			) ) ) )
+		$this->assertStringContainsString(
+			'<a href="LOCAL-URL#SENSE">',
+			$result
+		);
+		$this->assertStringContainsString(
+			"<span lang=\"$langAttr\" dir=\"$dirAttr\">$glossText</span>",
+			$result
+		);
+		$this->assertStringContainsString(
+			"<span lang=\"$langAttr\" dir=\"$dirAttr\">$lemmaText</span>",
+			$result
 		);
 		$this->assertSame(
 			"(wikibaselexeme-senseidformatter-layout: $lemmaText, $glossText, $labelText)FB-INDICATOR",
@@ -230,32 +219,19 @@ class SenseIdHtmlFormatterTest extends MediaWikiLangTestCase {
 
 		$result = $formatter->formatEntityId( $senseId );
 
-		$this->assertThatHamcrest(
-			$result,
-			is( htmlPiece( allOf(
-				havingChild(
-					both( tagMatchingOutline(
-						"<span lang='$lemma1Language'>"
-					) )->andAlso(
-						havingTextContents( $lemma1Text )
-					)
-				),
-				havingChild(
-					both( tagMatchingOutline(
-						"<span lang='$lemma2Language'>"
-					) )->andAlso(
-						havingTextContents( $lemma2Text )
-					)
-				),
-				havingChild(
-					both( tagMatchingOutline(
-						"<span lang='$lemma3Language'>"
-					) )->andAlso(
-						havingTextContents( $lemma3Text )
-					)
-				)
-			) ) )
+		$this->assertStringContainsString(
+			"<span lang=\"$lemma1Language\" dir=\"ltr\">$lemma1Text</span>",
+			$result
 		);
+		$this->assertStringContainsString(
+			"<span lang=\"$lemma2Language\" dir=\"ltr\">$lemma2Text</span>",
+			$result
+		);
+		$this->assertStringContainsString(
+			"<span lang=\"$lemma3Language\" dir=\"ltr\">$lemma3Text</span>",
+			$result
+		);
+
 		$this->assertSame(
 			// phpcs:ignore Generic.Files.LineLength
 			"(wikibaselexeme-senseidformatter-layout: $lemma1Text(wikibaselexeme-presentation-lexeme-display-label-separator-multiple-lemma)$lemma2Text(wikibaselexeme-presentation-lexeme-display-label-separator-multiple-lemma)$lemma3Text, gloss, label of Q123)FB-INDICATOR",
@@ -296,12 +272,8 @@ class SenseIdHtmlFormatterTest extends MediaWikiLangTestCase {
 
 		$result = $formatter->formatEntityId( $senseId );
 
-		$this->assertThatHamcrest(
-			$result,
-			is( htmlPiece( havingChild( havingTextContents(
-				'<script>alert("hi")</script>'
-			) ) ) )
-		);
+		$this->assertStringNotContainsString( '<script>', $result );
+		$this->assertStringContainsString( '&lt;script>alert("hi")&lt;/script>', $result );
 	}
 
 	public function testFormatEntityId_exceptionOnInvalidEntityType() {
