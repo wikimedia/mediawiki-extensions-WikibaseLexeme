@@ -2,7 +2,6 @@
 
 namespace Wikibase\Lexeme\Tests\MediaWiki\View;
 
-use HamcrestPHPUnitIntegration;
 use InvalidArgumentException;
 use Wikibase\DataModel\Entity\EntityDocument;
 use Wikibase\DataModel\Entity\EntityId;
@@ -34,8 +33,6 @@ use Wikimedia\Assert\ParameterTypeException;
  * @author Thiemo Kreuz
  */
 class LexemeViewTest extends \MediaWikiIntegrationTestCase {
-	use HamcrestPHPUnitIntegration;
-
 	/**
 	 * @return FormsView
 	 */
@@ -184,29 +181,12 @@ class LexemeViewTest extends \MediaWikiIntegrationTestCase {
 		$html = $view->getContent( $lexeme )->getHtml();
 
 		$this->assertIsString( $html );
-		$this->assertThatHamcrest(
-			$html,
-			is(
-				htmlPiece(
-					havingChild(
-						both( withClass( 'lemma-widget_lemma-list' ) )
-							->andAlso( havingChild(
-								both(
-									tagMatchingOutline( '<span class="lemma-widget_lemma-value" lang="en"/>' )
-								)->andAlso(
-									havingTextContents( containsString( 'foo' ) )
-								)
-							) )
-							->andAlso( havingChild(
-								both(
-									tagMatchingOutline( '<span class="lemma-widget_lemma-value" lang="en-GB"/>' )
-								)->andAlso(
-									havingTextContents( containsString( 'bar' ) )
-								)
-							) )
-					)
-				)
-			)
+		$this->assertMatchesRegularExpression(
+			'/<ul class="lemma-widget_lemma-list">.*' .
+				'<span class="lemma-widget_lemma-value" lang="en">foo<\/span>.*' .
+				'<span class="lemma-widget_lemma-value" lang="en-GB">bar<\/span>.*' .
+				'<\/ul>/s',
+			$html
 		);
 	}
 
@@ -221,22 +201,9 @@ class LexemeViewTest extends \MediaWikiIntegrationTestCase {
 
 		$html = $view->getContent( $lexeme )->getHtml();
 		$this->assertIsString( $html );
-		$this->assertThatHamcrest(
-			$html,
-			is(
-				htmlPiece(
-					havingChild(
-						both( withClass( 'language-lexical-category-widget_language' ) )
-							->andAlso( havingChild(
-								both(
-									tagMatchingOutline( '<a href="foobar/Q2"/>' )
-								)->andAlso(
-									havingTextContents( containsString( 'LABEL OF Q2' ) )
-								)
-							) )
-					)
-				)
-			)
+		$this->assertStringContainsString(
+			'<span class="language-lexical-category-widget_language"><a href="foobar/Q2">LABEL OF Q2</a></span>',
+			$html
 		);
 		$this->assertStringContainsString(
 			'<div id="toc"></div>'
@@ -259,22 +226,10 @@ class LexemeViewTest extends \MediaWikiIntegrationTestCase {
 
 		$html = $view->getContent( $lexeme )->getHtml();
 		$this->assertIsString( $html );
-		$this->assertThatHamcrest(
-			$html,
-			is(
-				htmlPiece(
-					havingChild(
-						both( withClass( 'language-lexical-category-widget_lexical-category' ) )
-							->andAlso( havingChild(
-								both(
-									tagMatchingOutline( '<a href="foobar/Q3"/>' )
-								)->andAlso(
-									havingTextContents( containsString( 'LABEL OF Q3' ) )
-								)
-							) )
-					)
-				)
-			)
+		$this->assertStringContainsString(
+			'<span class="language-lexical-category-widget_lexical-category">' .
+				'<a href="foobar/Q3">LABEL OF Q3</a></span>',
+			$html
 		);
 		$this->assertStringContainsString(
 			'<div id="toc"></div>'

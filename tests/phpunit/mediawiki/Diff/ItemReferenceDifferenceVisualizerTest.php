@@ -6,7 +6,6 @@ use Diff\DiffOp\Diff\Diff;
 use Diff\DiffOp\DiffOpAdd;
 use Diff\DiffOp\DiffOpChange;
 use Diff\DiffOp\DiffOpRemove;
-use HamcrestPHPUnitIntegration;
 use PHPUnit\Framework\TestCase;
 use Wikibase\DataModel\Entity\EntityId;
 use Wikibase\DataModel\Entity\ItemId;
@@ -20,8 +19,6 @@ use Wikibase\Lexeme\Presentation\Diff\ItemReferenceDifferenceVisualizer;
  */
 class ItemReferenceDifferenceVisualizerTest extends TestCase {
 
-	use HamcrestPHPUnitIntegration;
-
 	public function testGivenItemReferenceChanged_oldAndNewItemsAreDisplayed() {
 		$visualizer = new ItemReferenceDifferenceVisualizer( $this->getIdFormatter() );
 
@@ -33,21 +30,14 @@ class ItemReferenceDifferenceVisualizerTest extends TestCase {
 			)
 		);
 
-		$this->assertThatHamcrest( $diffHtml, is( htmlPiece(
-			havingChild( allOf(
-				withTagName( 'tr' ),
-				havingChild(
-					both( tagMatchingOutline( '<td class="diff-deletedline"/>' ) )->andAlso(
-						havingChild( both( withTagName( 'del' ) )->andAlso( havingTextContents( 'formatted Q2' ) ) )
-					)
-				),
-				havingChild(
-					both( tagMatchingOutline( '<td class="diff-addedline"/>' ) )->andAlso(
-						havingChild( both( withTagName( 'ins' ) )->andAlso( havingTextContents( 'formatted Q3' ) ) )
-					)
-				)
-			) )
-		) ) );
+		$this->assertMatchesRegularExpression(
+			'/<td class="diff-deletedline">.*<del [^>]+>.*formatted Q2.*<\/del>.*<\/td>/',
+			$diffHtml
+		);
+		$this->assertMatchesRegularExpression(
+			'/<td class="diff-addedline">.*<ins [^>]+>.*formatted Q3.*<\/ins>.*<\/td>/',
+			$diffHtml
+		);
 	}
 
 	public function testGivenItemReferenceAdded_newItemIsDisplayedAsAdded() {
@@ -61,16 +51,10 @@ class ItemReferenceDifferenceVisualizerTest extends TestCase {
 			)
 		);
 
-		$this->assertThatHamcrest( $diffHtml, is( htmlPiece(
-			havingChild( allOf(
-				withTagName( 'tr' ),
-				havingChild(
-					both( tagMatchingOutline( '<td class="diff-addedline"/>' ) )->andAlso(
-						havingChild( both( withTagName( 'ins' ) )->andAlso( havingTextContents( 'formatted Q2' ) ) )
-					)
-				)
-				) )
-		) ) );
+		$this->assertMatchesRegularExpression(
+			'/<td class="diff-addedline">.*<ins [^>]+>.*formatted Q2.*<\/ins>.*<\/td>/',
+			$diffHtml
+		);
 	}
 
 	public function testGivenItemReferenceRemoved_oldItemIsDisplayedAsDeleted() {
@@ -84,16 +68,10 @@ class ItemReferenceDifferenceVisualizerTest extends TestCase {
 			)
 		);
 
-		$this->assertThatHamcrest( $diffHtml, is( htmlPiece(
-			havingChild( allOf(
-				withTagName( 'tr' ),
-				havingChild(
-					both( tagMatchingOutline( '<td class="diff-deletedline"/>' ) )->andAlso(
-						havingChild( both( withTagName( 'del' ) )->andAlso( havingTextContents( 'formatted Q2' ) ) )
-					)
-				)
-			) )
-		) ) );
+		$this->assertMatchesRegularExpression(
+			'/<td class="diff-deletedline">.*<del [^>]+>.*formatted Q2.*<\/del>.*<\/td>/',
+			$diffHtml
+		);
 	}
 
 	public function testGivenItemReferenceAdded_onlyHeaderOfAddedColumnsIsDisplayed() {
