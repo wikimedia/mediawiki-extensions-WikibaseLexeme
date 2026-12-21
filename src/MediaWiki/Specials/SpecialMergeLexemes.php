@@ -7,33 +7,27 @@ namespace Wikibase\Lexeme\MediaWiki\Specials;
 use Exception;
 use InvalidArgumentException;
 use MediaWiki\Exception\UserBlockedError;
-use MediaWiki\Extension\ConfirmEdit\CaptchaTriggers;
-use MediaWiki\Extension\ConfirmEdit\SimpleCaptcha\SimpleCaptcha;
 use MediaWiki\Html\Html;
 use MediaWiki\HTMLForm\HTMLForm;
 use MediaWiki\Message\Message;
 use MediaWiki\Permissions\PermissionManager;
-use MediaWiki\Title\Title;
+use MediaWiki\SpecialPage\SpecialPage;
 use Wikibase\Lexeme\Domain\Merge\Exceptions\MergingException;
-use Wikibase\Lexeme\Domain\Model\Lexeme;
 use Wikibase\Lexeme\Domain\Model\LexemeId;
 use Wikibase\Lexeme\Interactors\MergeLexemes\MergeLexemesInteractor;
 use Wikibase\Lib\SettingsArray;
-use Wikibase\Lib\Store\EntityNamespaceLookup;
 use Wikibase\Lib\Store\EntityTitleLookup;
 use Wikibase\Repo\AnonymousEditWarningBuilder;
 use Wikibase\Repo\Interactors\TokenCheckException;
 use Wikibase\Repo\Interactors\TokenCheckInteractor;
 use Wikibase\Repo\Localizer\ExceptionLocalizer;
-use Wikibase\Repo\Specials;
-use Wikibase\Repo\View\CaptchaFormFieldsService;
 
 /**
  * Special page for merging one lexeme into another.
  *
  * @license GPL-2.0-or-later
  */
-class SpecialMergeLexemes extends Specials\SpecialWikibasePage {
+class SpecialMergeLexemes extends SpecialPage {
 
 	private const FROM_ID = 'from-id';
 	private const TO_ID = 'to-id';
@@ -46,8 +40,6 @@ class SpecialMergeLexemes extends Specials\SpecialWikibasePage {
 
 	private TokenCheckInteractor $tokenCheckInteractor;
 
-	private EntityNamespaceLookup $entityNamespaceLookup;
-
 	private EntityTitleLookup $titleLookup;
 
 	private ExceptionLocalizer $exceptionLocalizer;
@@ -56,31 +48,23 @@ class SpecialMergeLexemes extends Specials\SpecialWikibasePage {
 
 	private AnonymousEditWarningBuilder $anonymousEditWarningBuilder;
 
-	private CaptchaFormFieldsService $captchaFormFieldsService;
-
-	private ?SimpleCaptcha $captcha = null;
-
 	public function __construct(
 		array $tags,
 		MergeLexemesInteractor $mergeInteractor,
 		TokenCheckInteractor $tokenCheckInteractor,
-		EntityNamespaceLookup $entityNamespaceLookup,
 		EntityTitleLookup $titleLookup,
 		ExceptionLocalizer $exceptionLocalizer,
 		PermissionManager $permissionManager,
-		AnonymousEditWarningBuilder $anonymousEditWarningBuilder,
-		CaptchaFormFieldsService $captchaFormFieldsService
+		AnonymousEditWarningBuilder $anonymousEditWarningBuilder
 	) {
 		parent::__construct( 'MergeLexemes' );
 		$this->tags = $tags;
 		$this->mergeInteractor = $mergeInteractor;
 		$this->tokenCheckInteractor = $tokenCheckInteractor;
-		$this->entityNamespaceLookup = $entityNamespaceLookup;
 		$this->titleLookup = $titleLookup;
 		$this->exceptionLocalizer = $exceptionLocalizer;
 		$this->permissionManager = $permissionManager;
 		$this->anonymousEditWarningBuilder = $anonymousEditWarningBuilder;
-		$this->captchaFormFieldsService = $captchaFormFieldsService;
 	}
 
 	/** @inheritDoc */
@@ -98,42 +82,40 @@ class SpecialMergeLexemes extends Specials\SpecialWikibasePage {
 		}
 		$this->checkBlocked();
 
-		$errorHtml = null;
-
 		$sourceId = $this->getTextParam( self::FROM_ID );
 		$targetId = $this->getTextParam( self::TO_ID );
 
-		try {
-			if ( $sourceId && $targetId ) {
-				$sourceLexemeId = $this->getLexemeId( $sourceId );
-				$targetLexemeId = $this->getLexemeId( $targetId );
-				if ( $sourceLexemeId && $targetLexemeId ) {
-					if ( $this->getRequest()->getBool( self::SUCCESS ) ) {
-						// redirected back here after a successful edit + temp user, show success now
-						// (the success may be inaccurate if users created this URL manually, but that’s harmless)
-						$this->showSuccessMessage( $sourceLexemeId, $targetLexemeId );
-					} else {
-						$this->mergeLexemes( $sourceLexemeId, $targetLexemeId );
-					}
+		if ( $sourceId && $targetId ) {
+			$sourceLexemeId = $this->getLexemeId( $sourceId );
+			$targetLexemeId = $this->getLexemeId( $targetId );
+			if ( $sourceLexemeId && $targetLexemeId ) {
+				if ( $this->getRequest()->getBool( self::SUCCESS ) ) {
+					// redirected back here after a successful edit + temp user, show success now
+					// (the success may be inaccurate if users created this URL manually, but that’s harmless)
+					$this->showSuccessMessage( $sourceLexemeId, $targetLexemeId );
+				} else {
+					$this->mergeLexemes( $sourceLexemeId, $targetLexemeId );
+				}
+			} else {
+				if ( !$sourceLexemeId ) {
+					$this->showInvalidLexemeIdError( $sourceId );
+				}
+				if ( !$targetLexemeId ) {
+					$this->showInvalidLexemeIdError( $targetId );
 				}
 			}
-		} catch ( MergingException $e ) {
-			$this->captcha = $this->getCaptchaForPage();
-			if ( $this->captcha && $e->status?->hasMessage( 'captcha-edit-fail' ) ) {
-				$message = $this->captcha->getError() === 'missing-token'
-					? 'wikibase-entityform-hcaptcha-fail'
-					: 'wikibase-captcha-fail';
-				$errorHtml = $this->msg( $message )->parse();
-			} else {
-				$errorHtml = $e->getErrorMessage()->escaped();
-			}
-
 		}
 
-		$this->showMergeForm( $errorHtml );
+		$this->showMergeForm();
 	}
 
-	protected function checkBlocked(): void {
+	public function setHeaders(): void {
+		$out = $this->getOutput();
+		$out->setArticleRelated( false );
+		$out->setPageTitleMsg( $this->getDescription() );
+	}
+
+	private function checkBlocked(): void {
 		$checkReplica = !$this->getRequest()->wasPosted();
 		$userBlock = $this->getUser()->getBlock( $checkReplica );
 		if (
@@ -151,34 +133,25 @@ class SpecialMergeLexemes extends Specials\SpecialWikibasePage {
 	public static function factory(
 		PermissionManager $permissionManager,
 		AnonymousEditWarningBuilder $anonymousEditWarningBuilder,
-		CaptchaFormFieldsService $captchaFormFieldsService,
-		EntityNamespaceLookup $entityNamespaceLookup,
 		EntityTitleLookup $entityTitleLookup,
 		ExceptionLocalizer $exceptionLocalizer,
 		SettingsArray $repoSettings,
 		TokenCheckInteractor $tokenCheckInteractor,
-		MergeLexemesInteractor $mergeLexemesInteractor,
+		MergeLexemesInteractor $mergeLexemesInteractor
 	): self {
 		return new self(
 			$repoSettings->getSetting( 'specialPageTags' ),
 			$mergeLexemesInteractor,
 			$tokenCheckInteractor,
-			$entityNamespaceLookup,
 			$entityTitleLookup,
 			$exceptionLocalizer,
 			$permissionManager,
-			$anonymousEditWarningBuilder,
-			$captchaFormFieldsService
+			$anonymousEditWarningBuilder
 		);
 	}
 
-	private function showMergeForm( ?string $errorHtml = null ): void {
-		$this->getOutput()->addModules( 'wikibase.lexeme.special.mergeLexemes.styles' );
-
-		$formElements = $this->getFormElements();
-		$this->addCaptchaIfRequired( $formElements );
-
-		$form = HTMLForm::factory( 'ooui', $formElements, $this->getContext() )
+	private function showMergeForm(): void {
+		HTMLForm::factory( 'ooui', $this->getFormElements(), $this->getContext() )
 			->setId( 'wb-mergelexemes' )
 			->setPreHtml( $this->anonymousEditWarning() )
 			->setHeaderHtml( $this->msg( 'wikibase-lexeme-mergelexemes-intro' )->parse() )
@@ -187,20 +160,8 @@ class SpecialMergeLexemes extends Specials\SpecialWikibasePage {
 			->setSubmitTextMsg( 'wikibase-lexeme-mergelexemes-submit' )
 			->setWrapperLegendMsg( 'special-mergelexemes' )
 			->setSubmitCallback( static function () {
-			} );
-
-		if ( $errorHtml ) {
-			$this->getOutput()->addModuleStyles( 'mediawiki.codex.messagebox.styles' );
-			$form->addHeaderHtml( Html::errorBox( $errorHtml ) );
-		}
-
-		$form->addFooterHtml(
-			$this->captchaFormFieldsService->getCaptchaPrivacyNoticeHtml(
-				$this->captcha, $this->getConfig(), $this, true
-			)
-		);
-
-		$form->show();
+			} )
+			->show();
 	}
 
 	private function getFormElements(): array {
@@ -244,15 +205,20 @@ class SpecialMergeLexemes extends Specials\SpecialWikibasePage {
 			return;
 		}
 
-		$status = $this->mergeInteractor->mergeLexemes(
-			$sourceId,
-			$targetId,
-			$this->getContext(),
-			null,
-			false,
-			$this->tags
-		);
-		$savedTempUser = $status->getTempUserToAnnounce();
+		try {
+			$status = $this->mergeInteractor->mergeLexemes(
+				$sourceId,
+				$targetId,
+				$this->getContext(),
+				null,
+				false,
+				$this->tags
+			);
+			$savedTempUser = $status->getTempUserToAnnounce();
+		} catch ( MergingException $e ) {
+			$this->showErrorHTML( $e->getErrorMessage()->escaped() );
+			return;
+		}
 
 		if ( $savedTempUser !== null ) {
 			$redirectUrl = '';
@@ -291,7 +257,6 @@ class SpecialMergeLexemes extends Specials\SpecialWikibasePage {
 		try {
 			return new LexemeId( $idSerialization );
 		} catch ( InvalidArgumentException ) {
-			$this->showInvalidLexemeIdError( $idSerialization );
 			return false;
 		}
 	}
@@ -327,41 +292,12 @@ class SpecialMergeLexemes extends Specials\SpecialWikibasePage {
 		return 'wikibase';
 	}
 
+	protected function showErrorHTML( string $error ): void {
+		$this->getOutput()->addHTML( '<p class="error">' . $error . '</p>' );
+	}
+
 	public function getDescription(): Message {
 		return $this->msg( 'special-mergelexemes' );
-	}
-
-	private function getCaptchaForPage(): ?SimpleCaptcha {
-		// Reuse the fake title the save path builds in
-		// MediaWikiEditFilterHookRunner::getContextForEditFilter().
-		$namespace = $this->entityNamespaceLookup->getEntityNamespace( Lexeme::ENTITY_TYPE );
-		$title = Title::makeTitle( $namespace, $this->getName() );
-		return $this->captchaFormFieldsService->getTriggeredCaptcha( CaptchaTriggers::EDIT, $title, $this->getUser() );
-	}
-
-	private function addCaptchaIfRequired( array &$formElements ): void {
-		$this->captcha = $this->getCaptchaForPage();
-		if ( !$this->captcha ) {
-			return;
-		}
-		$formElements['captcha'] = [
-			'type' => 'info',
-			// Rendered after submit so the widget can show a failed attempt.
-			'nodata' => true,
-			// Drop ConfirmEdit's invisible-mode privacy notice; execute() adds it below the button.
-			'default' => fn (): string => preg_replace(
-				'~<div class="h-captcha-privacy-policy">.*?</div>~s',
-				'',
-				$this->captchaFormFieldsService->renderCaptcha(
-					// @phan-suppress-next-line PhanTypeMismatchArgumentNullable
-					$this->captcha,
-					CaptchaTriggers::EDIT,
-					'merge lexemes',
-					$this->getOutput()
-				)
-			),
-			'raw' => true,
-		];
 	}
 
 }

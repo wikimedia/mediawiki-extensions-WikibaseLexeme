@@ -101,7 +101,6 @@
 	},
 	"Hooks": {
 		"CanonicalNamespaces": "main",
-		"ConfirmEditGetGlobalInstanceFromContext": "ConfirmEditGetGlobalInstanceFromContextHookHandler",
 		"InfoAction": "main",
 		"LoadExtensionSchemaUpdates": "main",
 		"ResourceLoaderRegisterModules": "ResourceLoaderRegisterModulesHookHandler",
@@ -123,12 +122,6 @@
 	"HookHandlers": {
 		"main": {
 			"class": "Wikibase\\Lexeme\\WikibaseLexemeHooks"
-		},
-		"ConfirmEditGetGlobalInstanceFromContextHookHandler": {
-			"class": "Wikibase\\Lexeme\\Hooks\\ConfirmEditGetGlobalInstanceFromContextHookHandler",
-			"services": [
-				"WikibaseRepo.Settings"
-			]
 		},
 		"ResourceLoaderRegisterModulesHookHandler": {
 			"class": "Wikibase\\Lexeme\\Hooks\\ResourceLoaderRegisterModulesHookHandler",
