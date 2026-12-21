@@ -177,21 +177,23 @@ Configuration files for several linters etc are also provided. The easiest way t
 
 ## Chore: Dependency Updates
 
-As of November 2023, we have to update dependencies manually because LibraryUpgrader (LibUp) is broken: [T345930](https://phabricator.wikimedia.org/T345930)
+LibraryUpgrader automatically proposes dependency updates.
+Before updating dependencies manually, check for existing LibraryUpgrader changes in Gerrit to avoid duplicate updates.
+Update any remaining dependencies manually as described below.
 
 ### JS (npm) dependencies
 
 You can see which dependencies have new releases by first making sure your local dependencies are up-to-date by executing `npm ci` and then running `npm outdated`.
 The following dependencies are special cases that should potentially be ignored:
 
-- Vue and Vuex:
+- Vue, Vuex and jQuery:
   in production, we use the versions shipped by MediaWiki core,
   so we should use the same versions for testing.
   The current versions shipped by MediaWiki core are listed in [foreign-resources.yaml](https://gerrit.wikimedia.org/g/mediawiki/core/+/master/resources/lib/foreign-resources.yaml).
-- [grunt-eslint](https://github.com/sindresorhus/grunt-eslint) no longer supports "flat" eslint config files (i.e. `.eslintrc.json`) since version 25.0.0 because of changes since eslint 9 (see issue [#176](https://github.com/sindresorhus/grunt-eslint/issues/176)). See [T364065](https://phabricator.wikimedia.org/T364065) for progress with our eslint 9 migration.
-- other eslint plugins that depend on eslint 10 (for example, eslint-jsonc after version 3 or eslint-plugin-cypress after 3.6.0)
-- typescript beyond 5.9.3 - newer versions conflict with the typescript-eslint plugin, which is pinned for the above compatibility reasons
-- Any dependencies that are not compatible with Node 24, which we use in CI.
+- grunt-eslint from version 27 onwards requires ESLint 10.
+- ESLint plugins that require ESLint 10, for example eslint-plugin-cypress from version 7 onwards.
+- TypeScript versions that are incompatible with typescript-eslint.
+- Any dependencies that are not compatible with the Node.js version used in CI.
 
 All other dependencies should generally be updated to the latest version.
 If you discover that a dependency should not be updated for some reason, please add it to the above list.
