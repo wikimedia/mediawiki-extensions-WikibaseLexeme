@@ -6,12 +6,11 @@ const {
 	newCreateLexemeRequestBuilder,
 	newGetLexemeRequestBuilder
 } = require( './helpers/RequestBuilderFactory' );
+const { getLatestEditMetadata, getOtherStringPropertyId } = require( './helpers/entityHelper' );
 const {
 	getItemId,
-	getLatestEditMetadata,
-	getOtherStringPropertyId,
 	getStringPropertyId
-} = require( './helpers/entityHelper' );
+} = require( '../../../Wikibase/repo/domains/crud/tests/mocha/helpers/entityHelper' );
 
 describe( 'POST /entities/lexemes', () => {
 	let languageId;

@@ -6,7 +6,7 @@ const {
 	getItemId,
 	getStringPropertyId,
 	newStatementWithRandomStringValue
-} = require( './helpers/entityHelper' );
+} = require( '../../../Wikibase/repo/domains/crud/tests/mocha/helpers/entityHelper' );
 const {
 	newAddLexemeStatementRequestBuilder,
 	newCreateLexemeRequestBuilder

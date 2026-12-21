@@ -8,11 +8,13 @@ const {
 const { expect } = require( './helpers/chaiHelper' );
 const {
 	createRedirectForLexeme,
-	getItemId,
 	getLatestEditMetadata,
-	getOtherStringPropertyId,
-	getStringPropertyId
+	getOtherStringPropertyId
 } = require( './helpers/entityHelper' );
+const {
+	getItemId,
+	getStringPropertyId
+} = require( '../../../Wikibase/repo/domains/crud/tests/mocha/helpers/entityHelper' );
 
 describe( 'POST /entities/lexemes/{lexeme_id}/forms', () => {
 	let lexemeId;

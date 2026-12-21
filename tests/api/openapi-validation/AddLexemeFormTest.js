@@ -2,12 +2,11 @@
 
 const { assert, action, utils } = require( 'api-testing' );
 const { expect } = require( '../helpers/chaiHelper' );
+const { createLexeme, createRedirectForLexeme } = require( '../helpers/entityHelper' );
 const {
-	createLexeme,
-	createRedirectForLexeme,
 	getItemId,
 	getStringPropertyId
-} = require( '../helpers/entityHelper' );
+} = require( '../../../../Wikibase/repo/domains/crud/tests/mocha/helpers/entityHelper' );
 const { newAddLexemeFormRequestBuilder } = require( '../helpers/RequestBuilderFactory' );
 
 const fragment = require( '../../../src/MediaWiki/RestApi/specs/openapi.fragment.dereferenced.json' );

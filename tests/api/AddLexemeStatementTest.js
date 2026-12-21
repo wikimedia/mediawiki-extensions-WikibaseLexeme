@@ -6,13 +6,12 @@ const {
 	newCreateLexemeRequestBuilder
 } = require( './helpers/RequestBuilderFactory' );
 const { expect } = require( './helpers/chaiHelper' );
+const { createRedirectForLexeme, getLatestEditMetadata } = require( './helpers/entityHelper' );
 const {
-	createRedirectForLexeme,
 	getItemId,
-	getLatestEditMetadata,
 	getStringPropertyId,
 	newStatementWithRandomStringValue
-} = require( './helpers/entityHelper' );
+} = require( '../../../Wikibase/repo/domains/crud/tests/mocha/helpers/entityHelper' );
 
 describe( 'POST /entities/lexemes/{lexeme_id}/statements', () => {
 	let itemId;

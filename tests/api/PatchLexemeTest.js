@@ -9,12 +9,14 @@ const {
 const { expect } = require( './helpers/chaiHelper' );
 const testValidatesPatch = require( '../../../Wikibase/repo/domains/crud/tests/mocha/helpers/testValidatesPatch' );
 const {
-	getItemId,
 	getLatestEditMetadata,
 	createRedirectForLexeme,
-	getStringPropertyId,
 	getOtherStringPropertyId
 } = require( './helpers/entityHelper' );
+const {
+	getItemId,
+	getStringPropertyId
+} = require( '../../../Wikibase/repo/domains/crud/tests/mocha/helpers/entityHelper' );
 const { assertValidError } = require( './helpers/responseValidator' );
 
 describe( 'PATCH /entities/lexemes/{lexeme_id}', () => {

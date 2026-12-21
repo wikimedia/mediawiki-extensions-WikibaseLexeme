@@ -1,6 +1,8 @@
 'use strict';
 
-const { newStatementWithRandomStringValue } = require( './entityHelper' );
+const {
+	newStatementWithRandomStringValue
+} = require( '../../../../Wikibase/repo/domains/crud/tests/mocha/helpers/entityHelper' );
 const {
 	newAddLexemeFormRequestBuilder,
 	newAddLexemeSenseRequestBuilder,

@@ -2,30 +2,19 @@
 
 const { action, utils } = require( 'api-testing' );
 const {
-	newCreateItemRequestBuilder,
-	newCreatePropertyRequestBuilder
-} = require( './RequestBuilderFactory' );
+	getItemId,
+	createUniqueStringProperty
+} = require( '../../../../Wikibase/repo/domains/crud/tests/mocha/helpers/entityHelper' );
+const {
+	newCreateItemRequestBuilder
+} = require( '../../../../Wikibase/repo/domains/crud/tests/mocha/helpers/RequestBuilderFactory' );
 
-let testItemId;
 let otherTestItemId;
 let testLexemeId;
-let stringPropertyId;
 let otherStringPropertyId;
 
 /**
- * Creates a reusable item on the first call and returns it on subsequent calls.
- * Use this only when the existing item data does not matter.
- *
- * @return {Promise<string>} - the id of the item
- */
-async function getItemId() {
-	testItemId = testItemId || ( await newCreateItemRequestBuilder( {} ).makeRequest() ).body.id;
-
-	return testItemId;
-}
-
-/**
- * Like getItemId(), but returns a different item. Use this when a test needs two distinct items.
+ * Like Wikibase's getItemId(), but returns a different item. Use this when a test needs two distinct items.
  *
  * @return {Promise<string>} - the id of the item
  */
@@ -118,35 +107,7 @@ async function getLatestRevisionMetadata( lexemeId ) {
 }
 
 /**
- * @param {string} propertyId
- * @return {{property: {id: string}, value: {type: string, content: string}}}
- */
-function newStatementWithRandomStringValue( propertyId ) {
-	return {
-		property: {
-			id: propertyId
-		},
-		value: {
-			type: 'value',
-			content: 'random-string-value-' + utils.uniq()
-		}
-	};
-}
-
-/**
- * Creates a reusable property on the first call and returns it on subsequent calls.
- * Use this only when the existing property data does not matter.
- *
- * @return {Promise<string>} - the id of the property
- */
-async function getStringPropertyId() {
-	stringPropertyId = stringPropertyId || ( await createUniqueStringProperty() ).body.id;
-
-	return stringPropertyId;
-}
-
-/**
- * Like getStringPropertyId(), but returns a different property. Use this when a test needs two distinct properties.
+ * Like Wikibase's getStringPropertyId(), but returns a different property. Use this when a test needs two distinct properties.
  *
  * @return {Promise<string>} - the id of the property
  */
@@ -154,13 +115,6 @@ async function getOtherStringPropertyId() {
 	otherStringPropertyId = otherStringPropertyId || ( await createUniqueStringProperty() ).body.id;
 
 	return otherStringPropertyId;
-}
-
-async function createUniqueStringProperty() {
-	return await newCreatePropertyRequestBuilder( {
-		data_type: 'string',
-		labels: { en: `string-property-${ utils.uniq() }` }
-	} ).makeRequest();
 }
 
 async function changeLexemeProtectionStatus( lexemeId, allowedUserGroup ) {
@@ -174,15 +128,12 @@ async function changeLexemeProtectionStatus( lexemeId, allowedUserGroup ) {
 }
 
 module.exports = {
-	getItemId,
 	getOtherItemId,
 	getLexemeId,
 	createLexeme,
 	createRedirectForLexeme,
 	getLatestEditMetadata,
 	getLatestRevisionMetadata,
-	newStatementWithRandomStringValue,
-	getStringPropertyId,
 	getOtherStringPropertyId,
 	changeLexemeProtectionStatus
 };

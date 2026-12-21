@@ -1,10 +1,10 @@
 'use strict';
 
+const { getLexemeId } = require( './entityHelper' );
 const {
-	getLexemeId,
 	getItemId,
 	getStringPropertyId
-} = require( './entityHelper' );
+} = require( '../../../../Wikibase/repo/domains/crud/tests/mocha/helpers/entityHelper' );
 
 /**
  * `describeWithTestData` is intended for testing behaviors across multiple related route categories

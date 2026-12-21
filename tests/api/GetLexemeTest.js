@@ -5,11 +5,13 @@ const { expect } = require( './helpers/chaiHelper' );
 const {
 	createLexeme,
 	createRedirectForLexeme,
-	getItemId,
 	getLatestRevisionMetadata,
-	getOtherItemId,
-	getStringPropertyId
+	getOtherItemId
 } = require( './helpers/entityHelper' );
+const {
+	getItemId,
+	getStringPropertyId
+} = require( '../../../Wikibase/repo/domains/crud/tests/mocha/helpers/entityHelper' );
 const { newGetLexemeRequestBuilder } = require( './helpers/RequestBuilderFactory' );
 
 describe( 'GET /entities/lexemes/{lexeme_id}', () => {

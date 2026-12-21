@@ -3,11 +3,8 @@
 const { assert, action, utils } = require( 'api-testing' );
 const { expect } = require( '../helpers/chaiHelper' );
 const { newPatchLexemeRequestBuilder } = require( '../helpers/RequestBuilderFactory' );
-const {
-	createLexeme,
-	createRedirectForLexeme,
-	getItemId
-} = require( '../helpers/entityHelper' );
+const { createLexeme, createRedirectForLexeme } = require( '../helpers/entityHelper' );
+const { getItemId } = require( '../../../../Wikibase/repo/domains/crud/tests/mocha/helpers/entityHelper' );
 const fragment = require( '../../../src/MediaWiki/RestApi/specs/openapi.fragment.dereferenced.json' );
 
 const UNREACHABLE_STATUSES = [ '500' ];

@@ -10,7 +10,10 @@ const {
 	newAddLexemeSenseRequestBuilder,
 	newPatchLexemeRequestBuilder
 } = require( './helpers/RequestBuilderFactory' );
-const { getItemId, getStringPropertyId } = require( './helpers/entityHelper' );
+const {
+	getItemId,
+	getStringPropertyId
+} = require( '../../../Wikibase/repo/domains/crud/tests/mocha/helpers/entityHelper' );
 const { assertValidError } = require( './helpers/responseValidator' );
 /**
  * AbuseFilter is used here to exercise the generic EditPrevented handling.
