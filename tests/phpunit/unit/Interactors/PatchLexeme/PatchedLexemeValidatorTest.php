@@ -478,6 +478,13 @@ class PatchedLexemeValidatorTest extends TestCase {
 			] ),
 			UseCaseError::newPatchResultReferencedResourceNotFound( '/statements/P999/0/property/id', 'P999' ),
 		];
+
+		yield 'modified read-only statement field' => [
+			new ValidationError( 'statements-validator-code-modified-read-only-value', [
+				StatementsValidator::CONTEXT_PATH => '/statements/P1/0/id',
+			] ),
+			UseCaseError::newPatchResultModifiedReadOnlyValue( '/statements/P1/0/id' ),
+		];
 	}
 
 	/**

@@ -261,6 +261,11 @@ class PatchedLexemeValidator {
 				$context[ StatementValidator::CONTEXT_PATH ],
 				$context[ StatementValidator::CONTEXT_VALUE ]
 			),
+			// TEMPORARY EDIT, Replace with StatementsValidator::CODE_MODIFIED_READ_ONLY_VALUE from Wikibase once added
+			'statements-validator-code-modified-read-only-value' =>
+			UseCaseError::newPatchResultModifiedReadOnlyValue(
+				$context[ StatementsValidator::CONTEXT_PATH ]
+			),
 			default => new LogicException(
 				"Unexpected validation error code: {$validationError->getCode()}"
 			),
