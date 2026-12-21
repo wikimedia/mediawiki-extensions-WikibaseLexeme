@@ -5,7 +5,7 @@ const globals = require( 'globals' );
 const wikimedia = require( 'eslint-config-wikimedia/flat' );
 const chaiFriendly = require( 'eslint-plugin-chai-friendly' );
 const compat = require( 'eslint-plugin-compat' );
-const cypress = require( 'eslint-plugin-cypress/flat' );
+const cypress = require( 'eslint-plugin-cypress' );
 const jsonc = require( 'eslint-plugin-jsonc' );
 const promise = require( 'eslint-plugin-promise' );
 
