@@ -3,7 +3,7 @@
 const { assert } = require( 'api-testing' );
 const { expect } = require( './helpers/chaiHelper' );
 const { getLatestRevisionMetadata } = require( './helpers/entityHelper' );
-const { makeEtag } = require( './helpers/httpHelper' );
+const { makeEtag } = require( '../../../Wikibase/repo/domains/crud/tests/mocha/helpers/httpHelper' );
 const { describeWithTestData } = require( './helpers/describeWithTestData' );
 const {
 	lexemeEditRequests,

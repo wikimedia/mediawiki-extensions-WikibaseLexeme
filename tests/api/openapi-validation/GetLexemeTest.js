@@ -10,7 +10,7 @@ const {
 	getStringPropertyId
 } = require( '../helpers/entityHelper' );
 const { newGetLexemeRequestBuilder } = require( '../helpers/RequestBuilderFactory' );
-const { makeEtag } = require( '../helpers/httpHelper' );
+const { makeEtag } = require( '../../../../Wikibase/repo/domains/crud/tests/mocha/helpers/httpHelper' );
 const fragment = require( '../../../src/MediaWiki/RestApi/specs/openapi.fragment.dereferenced.json' );
 
 const UNREACHABLE_STATUSES = [ '500' ];

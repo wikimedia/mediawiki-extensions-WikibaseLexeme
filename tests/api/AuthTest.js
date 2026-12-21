@@ -11,7 +11,7 @@ const {
 	lexemeEditRequests,
 	lexemeGetRequests
 } = require( './helpers/happyPathRequestBuilders' );
-const { getOrCreateAuthTestUser } = require( './helpers/testUsers' );
+const { getOrCreateUser } = require( '../../../Wikibase/repo/domains/crud/tests/mocha/helpers/testUsers' );
 const { assertValidError } = require( './helpers/responseValidator' );
 const { runAllJobs } = require( 'api-testing/lib/wiki' );
 
@@ -25,7 +25,7 @@ describeWithTestData( 'Auth', (
 	// eslint-disable-next-line mocha/no-top-level-hooks
 	before( async () => {
 		// using a single-purpose user here because blocking it might interfere with other tests
-		user = await getOrCreateAuthTestUser();
+		user = await getOrCreateUser( 'lexeme-auth-test' );
 		root = await action.root();
 	} );
 
