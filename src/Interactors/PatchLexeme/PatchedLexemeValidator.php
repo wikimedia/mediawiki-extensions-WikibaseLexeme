@@ -4,7 +4,6 @@ namespace Wikibase\Lexeme\Interactors\PatchLexeme;
 
 use LogicException;
 use Wikibase\DataModel\Entity\ItemId;
-use Wikibase\DataModel\Statement\Statement;
 use Wikibase\DataModel\Statement\StatementList;
 use Wikibase\DataModel\Term\TermList;
 use Wikibase\Lexeme\Domain\DummyObjects\BlankForm;
@@ -190,16 +189,7 @@ class PatchedLexemeValidator {
 			)
 		);
 
-		$patchedStatements = $this->statementsValidator->getValidatedStatements();
-
-		$this->assertNoReadOnlyStatementModifications(
-			$patchedStatementsSerialization,
-			$patchedStatements,
-			$originalStatements,
-			$path
-		);
-
-		return $patchedStatements;
+		return $this->statementsValidator->getValidatedStatements();
 	}
 
 	/**
@@ -261,9 +251,7 @@ class PatchedLexemeValidator {
 				$context[ StatementValidator::CONTEXT_PATH ],
 				$context[ StatementValidator::CONTEXT_VALUE ]
 			),
-			// TEMPORARY EDIT, Replace with StatementsValidator::CODE_MODIFIED_READ_ONLY_VALUE from Wikibase once added
-			'statements-validator-code-modified-read-only-value' =>
-			UseCaseError::newPatchResultModifiedReadOnlyValue(
+			StatementsValidator::CODE_MODIFIED_READ_ONLY_VALUE => UseCaseError::newPatchResultModifiedReadOnlyValue(
 				$context[ StatementsValidator::CONTEXT_PATH ]
 			),
 			default => new LogicException(
@@ -478,52 +466,6 @@ class PatchedLexemeValidator {
 			$patchedForm[ 'grammatical_features' ],
 			array_keys( $patchedForm[ 'grammatical_features' ] ),
 		);
-	}
-
-	/**
-	 * @throws UseCaseError
-	 */
-	private function assertNoReadOnlyStatementModifications(
-		array $patchedStatementsSerialization,
-		StatementList $patchedStatements,
-		StatementList $originalStatements,
-		string $path
-	): void {
-		$originalStatementIds = $this->getStatementIds( $originalStatements );
-		foreach ( array_count_values( $this->getStatementIds( $patchedStatements ) ) as $id => $occurrences ) {
-			if ( $occurrences > 1 || !in_array( $id, $originalStatementIds, true ) ) {
-				throw UseCaseError::newPatchResultModifiedReadOnlyValue(
-					$this->getStatementPath( $patchedStatementsSerialization, $id, $path ) . '/id'
-				);
-			}
-
-			if ( !$patchedStatements->getFirstStatementWithGuid( $id )->getPropertyId()->equals(
-				$originalStatements->getFirstStatementWithGuid( $id )->getPropertyId()
-			) ) {
-				throw UseCaseError::newPatchResultModifiedReadOnlyValue(
-					$this->getStatementPath( $patchedStatementsSerialization, $id, $path ) . '/property/id'
-				);
-			}
-		}
-	}
-
-	private function getStatementIds( StatementList $statements ): array {
-		return array_filter( array_map(
-			static fn ( Statement $statement ) => $statement->getGuid(),
-			iterator_to_array( $statements )
-		) );
-	}
-
-	private function getStatementPath( array $statementsSerialization, string $id, string $path ): string {
-		foreach ( $statementsSerialization as $propertyId => $statementGroup ) {
-			foreach ( $statementGroup as $groupIndex => $statement ) {
-				if ( ( $statement['id'] ?? null ) === $id ) {
-					return "$path/$propertyId/$groupIndex";
-				}
-			}
-		}
-
-		throw new LogicException( "Statement ID '$id' not found in patch result" );
 	}
 
 	/**
