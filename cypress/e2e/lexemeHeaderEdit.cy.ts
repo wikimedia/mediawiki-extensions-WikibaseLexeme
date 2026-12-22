@@ -1,4 +1,5 @@
 import { LexemePage } from '../support/pageObjects/LexemePage';
+import { hasConfirmEditInstalled } from './utils/ce.helper';
 
 import { Util } from 'cypress-wikibase-api';
 
@@ -35,7 +36,13 @@ describe( 'Lexeme:Header', () => {
 				} ) );
 	} );
 
-	it( 'submits the hCaptcha token when editing the Lexeme header', () => {
+	it( 'submits the hCaptcha token when editing the Lexeme header', function () {
+		hasConfirmEditInstalled().then( ( installed ) => {
+			if ( !installed ) {
+				this.skip();
+			}
+		} );
+
 		cy.getStringAlias( '@lexemeId' ).then( ( lexemeId ) => {
 			lexemePage.open( lexemeId );
 
@@ -83,7 +90,13 @@ describe( 'Lexeme:Header', () => {
 		} );
 	} );
 
-	it( 'retries the Lexeme header save after a CAPTCHA error', () => {
+	it( 'retries the Lexeme header save after a CAPTCHA error', function () {
+		hasConfirmEditInstalled().then( ( installed ) => {
+			if ( !installed ) {
+				this.skip();
+			}
+		} );
+
 		cy.getStringAlias( '@lexemeId' ).then( ( lexemeId ) => {
 			lexemePage.open( lexemeId );
 
