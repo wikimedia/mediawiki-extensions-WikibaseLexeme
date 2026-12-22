@@ -2,7 +2,6 @@
 
 namespace Wikibase\Lexeme\Interactors\PatchLexeme;
 
-use LogicException;
 use Wikibase\DataModel\Entity\ItemId;
 use Wikibase\DataModel\Statement\StatementList;
 use Wikibase\DataModel\Term\TermList;
@@ -253,9 +252,6 @@ class PatchedLexemeValidator {
 			),
 			StatementsValidator::CODE_MODIFIED_READ_ONLY_VALUE => UseCaseError::newPatchResultModifiedReadOnlyValue(
 				$context[ StatementsValidator::CONTEXT_PATH ]
-			),
-			default => new LogicException(
-				"Unexpected validation error code: {$validationError->getCode()}"
 			),
 		};
 	}

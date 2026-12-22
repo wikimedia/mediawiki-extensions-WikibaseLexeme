@@ -2,7 +2,6 @@
 
 namespace Wikibase\Lexeme\UseCaseRequestValidation;
 
-use LogicException;
 use Wikibase\Lexeme\Interactors\UseCaseError;
 use Wikibase\Repo\Domains\Statements\Application\Validation\StatementsValidator;
 use Wikibase\Repo\Domains\Statements\Application\Validation\StatementValidator;
@@ -34,7 +33,6 @@ class StatementsValidationErrorConverter {
 			),
 			StatementValidator::CODE_PROPERTY_NOT_FOUND =>
 				UseCaseError::newReferencedResourceNotFound( $context[StatementValidator::CONTEXT_PATH] ),
-			default => throw new LogicException( "Unexpected validation error code: {$validationError->getCode()}" ),
 		};
 	}
 

@@ -2,7 +2,6 @@
 
 namespace Wikibase\Lexeme\Tests\Unit\UseCaseRequestValidation;
 
-use LogicException;
 use MediaWikiUnitTestCase;
 use Wikibase\Lexeme\Interactors\UseCaseError;
 use Wikibase\Lexeme\UseCaseRequestValidation\StatementsValidationErrorConverter;
@@ -97,11 +96,4 @@ class StatementsValidationErrorConverterTest extends MediaWikiUnitTestCase {
 			UseCaseError::newReferencedResourceNotFound( '/statement/property/id' ),
 		];
 	}
-
-	public function testGivenUnknownErrorCode_throwsLogicException(): void {
-		$this->expectException( LogicException::class );
-
-		( new StatementsValidationErrorConverter() )->toUseCaseError( new ValidationError( 'unknown-error-code' ) );
-	}
-
 }
