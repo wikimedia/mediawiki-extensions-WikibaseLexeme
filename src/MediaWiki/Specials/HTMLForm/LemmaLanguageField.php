@@ -4,6 +4,7 @@ namespace Wikibase\Lexeme\MediaWiki\Specials\HTMLForm;
 
 use InvalidArgumentException;
 use MediaWiki\HTMLForm\Field\HTMLComboboxField;
+use MediaWiki\HTMLForm\HTMLForm;
 use Wikibase\Lexeme\WikibaseLexemeServices;
 use Wikibase\Lib\ContentLanguages;
 use Wikibase\Lib\LanguageNameLookup;
@@ -19,7 +20,7 @@ class LemmaLanguageField extends HTMLComboboxField {
 	/**
 	 * @inheritDoc
 	 *
-	 * @see \HTMLForm There is detailed description of the allowed $params (named $info there).
+	 * @see HTMLForm There is detailed description of the allowed $params (named $info there).
 	 */
 	public function __construct( array $params ) {
 		if ( isset( $params['options'] )
